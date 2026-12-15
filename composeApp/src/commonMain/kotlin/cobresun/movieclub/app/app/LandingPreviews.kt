@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -492,7 +493,7 @@ internal fun LandingExtras(modifier: Modifier = Modifier) {
             }
             LANDING_QUESTIONS.forEachIndexed { index, question ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${index + 1}.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    Text("${index + 1}.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.widthIn(min = 14.dp))
                     Text(question, style = MaterialTheme.typography.bodySmall)
                 }
             }

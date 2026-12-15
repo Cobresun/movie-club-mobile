@@ -219,7 +219,8 @@ private fun GetStartedPage() {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.clearAndSetSemantics { },
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 28.dp).clearAndSetSemantics { },
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(step.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
