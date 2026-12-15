@@ -3,6 +3,9 @@ package cobresun.movieclub.app.member.presentation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import cobresun.movieclub.app.core.domain.config
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,7 +131,7 @@ fun CreateClubScreen(
                 )
                 Text(
                     if (isFirstClub) {
-                        "A club is a handful of friends who watch the same films — or read the same books — and score them together."
+                        "A club is a handful of friends who watch the same films or shows — or read the same books — and score them together."
                     } else {
                         "Start a second club, or join one you were invited to."
                     },
@@ -160,25 +163,19 @@ fun CreateClubScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TypeCard(
-                        type = ClubType.MOVIE,
-                        title = "Movies",
-                        description = "Watchlist, reviews and awards",
-                        selected = state.type == ClubType.MOVIE,
-                        enabled = !state.isCreating,
-                        onClick = { onAction(CreateClubAction.OnTypeChanged(ClubType.MOVIE)) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TypeCard(
-                        type = ClubType.BOOK,
-                        title = "Books",
-                        description = "Reading list and reviews",
-                        selected = state.type == ClubType.BOOK,
-                        enabled = !state.isCreating,
-                        onClick = { onAction(CreateClubAction.OnTypeChanged(ClubType.BOOK)) },
-                        modifier = Modifier.weight(1f),
-                    )
+                // Equal heights, so the three cards read as one choice.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CLUB_TYPE_CHOICES.forEach { (type, description) ->
+                        TypeCard(
+                            type = type,
+                            title = type.config.pluralLabel,
+                            description = description,
+                            selected = state.type == type,
+                            enabled = !state.isCreating,
+                            onClick = { onAction(CreateClubAction.OnTypeChanged(type)) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
                 Button(
                     onClick = { onAction(CreateClubAction.OnCreateClub) },
@@ -253,6 +250,13 @@ private fun FormCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** The New Club picker's options, in web's order, each with what the club gets. */
+private val CLUB_TYPE_CHOICES = listOf(
+    ClubType.MOVIE to "Watchlist, reviews and awards",
+    ClubType.BOOK to "Reading list and reviews",
+    ClubType.TV to "Watchlist and episode-by-episode reviews",
+)
+
 @Composable
 private fun TypeCard(
     type: ClubType,
@@ -273,9 +277,9 @@ private fun TypeCard(
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else Color.Transparent),
     ) {
         Box {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(12.dp)) {
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
+                    Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(type.icon(), null, tint = accent)
@@ -294,7 +298,7 @@ private fun TypeCard(
                     Icons.Default.CheckCircle,
                     contentDescription = "Selected",
                     tint = accent,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(22.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
                 )
             }
         }
