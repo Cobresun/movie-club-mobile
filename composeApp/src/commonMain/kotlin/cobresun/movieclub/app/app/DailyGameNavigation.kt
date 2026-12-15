@@ -10,14 +10,18 @@ import kotlinx.datetime.LocalDate
 /**
  * Opens Reelated at [route]. From inside the game, a past day goes on top of today's
  * puzzle (so back returns to it), while another past day or mode replaces the game on
- * top, and today's pops back to the one underneath: back always leaves the game for
+ * top, and today's pops back to the one underneath (taking the link's archive flag): back always leaves the game for
  * wherever it was opened from.
  */
 fun NavBackStack<NavKey>.openDailyGame(route: Route.DailyGame) {
     val top = lastOrNull() as? Route.DailyGame ?: return push(route)
     val below = getOrNull(lastIndex - 1) as? Route.DailyGame
     when {
-        route.date == null && below?.mode == route.mode && below.date == null -> pop()
+        route.date == null && below?.mode == route.mode && below.date == null -> {
+            pop()
+            // A link to the archive (or away from it) still gets its own entry.
+            if (below != route) set(lastIndex, route)
+        }
         top.date == null && route.date != null && top.mode == route.mode -> add(route)
         else -> set(lastIndex, route)
     }
