@@ -27,6 +27,8 @@ import cobresun.movieclub.app.lists.presentation.ListsViewModel
 import cobresun.movieclub.app.lists.presentation.isPending
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.member.domain.MemberRepository
+import cobresun.movieclub.app.providers.domain.WatchAvailability
+import cobresun.movieclub.app.providers.domain.WatchProvidersRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -124,13 +126,17 @@ class ListItemRetryTest {
         override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String) = ok
     }
 
+    private object NoProviders : WatchProvidersRepository {
+        override suspend fun getProviders(tmdbId: String, region: String): Result<WatchAvailability?, DataError.Remote> = Result.Success(null)
+    }
+
     private object NoCollapsed : CollapsedListsStore {
         override suspend fun get(clubSlug: String) = emptySet<String>()
         override suspend fun set(clubSlug: String, listIds: Set<String>) = Unit
     }
 
     private fun TestScope.setUpViewModel(repo: FakeLists): ListsViewModel {
-        val vm = ListsViewModel("club", repo, Members, Clubs, NoCollapsed, NoDetails, NoComments)
+        val vm = ListsViewModel("club", repo, Members, Clubs, NoCollapsed, NoDetails, NoComments, NoProviders)
         advanceUntilIdle()
         return vm
     }

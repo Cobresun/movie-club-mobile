@@ -84,11 +84,11 @@ class WorkFiltersTest {
     @Test
     fun movieOptionsMatchTheWebInOrder() {
         assertEquals(
-            listOf("genre", "average_score", "release_date", "runtime", "director", "actor", "company", "review_date"),
+            listOf("genre", "average_score", "release_date", "runtime", "director", "actor", "company", "streaming", "review_date"),
             movieOptions.map { it.key },
         )
         assertEquals(
-            listOf("Genre", "Club score", "Release year", "Runtime", "Director", "Cast", "Studio", "Reviewed in"),
+            listOf("Genre", "Club score", "Release year", "Runtime", "Director", "Cast", "Studio", "Streaming on", "Reviewed in"),
             movieOptions.map { it.label },
         )
     }
@@ -446,4 +446,36 @@ class WorkFiltersTest {
     }
 
     // endregion
+
+    @Test
+    fun streamingFilterMatchesAnyPickedServiceAndWearsLogos() {
+        val targets = listOf(
+            movie("a").copy(streamingServices = listOf("Netflix", "Max")),
+            movie("b").copy(streamingServices = listOf("Max")),
+            movie("c"),
+        )
+        val results = computeFilters(
+            items = targets,
+            query = FilterQuery().with(ClubFilters.KEY_STREAMING, FilterSelection.Choice(listOf("Netflix"))),
+            clubType = ClubType.MOVIE,
+            valueImages = mapOf(ClubFilters.KEY_STREAMING to mapOf("Netflix" to "https://logo/nf.png")),
+            id = { it.work.id },
+            target = { it },
+        )
+        val streaming = results.options.single { it.key == ClubFilters.KEY_STREAMING } as ChoiceFilterOption
+        assertEquals("Streaming on", streaming.label)
+        assertEquals(listOf("a"), results.filtered.map { it.work.id })
+        assertEquals(listOf("Max", "Netflix"), ChoiceSection.orderedValues(streaming, results.all))
+        assertEquals("https://logo/nf.png", results.chips.single().imageUrl)
+        assertEquals("https://logo/nf.png", results.valueImage(ClubFilters.KEY_STREAMING, "Netflix"))
+        assertNull(results.valueImage(ClubFilters.KEY_STREAMING, "Max"))
+    }
+
+    @Test
+    fun streamingFilterHidesUntilSomeWorkStreams() {
+        val results = computeFilters(listOf(movie("a")), FilterQuery(), ClubType.MOVIE, id = { it.work.id }, target = { it })
+        assertFalse(results.options.any { it.key == ClubFilters.KEY_STREAMING })
+        assertTrue(ClubFilters.hasStreaming(ClubType.MOVIE))
+        assertFalse(ClubFilters.hasStreaming(ClubType.BOOK))
+    }
 }

@@ -1,5 +1,9 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import cobresun.movieclub.app.core.platform.viewerRegion
+import cobresun.movieclub.app.filters.domain.ClubFilters
+import cobresun.movieclub.app.providers.domain.WatchProvidersRepository
+import kotlinx.coroutines.coroutineScope
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,6 +52,7 @@ class ReviewsViewModel(
     private val clubRepository: ClubRepository,
     private val listsRepository: ListsRepository,
     private val workDetailsRepository: WorkDetailsRepository,
+    private val watchProvidersRepository: WatchProvidersRepository,
 ) : ViewModel() {
 
     // The search text and open details sheet survive process death like the selected tab does.
@@ -223,14 +228,33 @@ class ReviewsViewModel(
             // The first load shares the copy the club's other tabs are fetching.
             fetchReviews(refresh = !initial)
             _state.update { it.copy(isRefreshing = false) }
-            loadCastNames(refresh = !initial)
+            loadFilterIndexes(refresh = !initial)
         }
     }
 
-    /** The cast filter's names load after the reviews, never ahead of first paint (web #663). */
-    private suspend fun loadCastNames(refresh: Boolean) {
-        if (_state.value.clubType != ClubType.MOVIE) return
-        workDetailsRepository.getCastNames(clubSlug, refresh).onSuccess { names -> _state.update { it.copy(castNames = names) } }
+    /**
+     * The cast and streaming filters' indexes load after the reviews, never ahead of
+     * first paint (web #663, #686), and the services' logos after those.
+     */
+    private suspend fun loadFilterIndexes(refresh: Boolean) = coroutineScope {
+        val type = _state.value.clubType
+        if (type == ClubType.MOVIE) {
+            launch {
+                workDetailsRepository.getCastNames(clubSlug, refresh).onSuccess { names -> _state.update { it.copy(castNames = names) } }
+            }
+        }
+        val region = viewerRegion()
+        if (region != null && ClubFilters.hasStreaming(type)) {
+            launch {
+                workDetailsRepository.getStreamingServices(clubSlug, region, refresh).onSuccess { services ->
+                    _state.update { it.copy(streamingServices = services) }
+                    if (services.isNotEmpty() && _state.value.streamingLogos.isEmpty()) {
+                        watchProvidersRepository.getServiceLogos(region)
+                            .onSuccess { logos -> _state.update { it.copy(streamingLogos = logos) } }
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun fetchReviews(refresh: Boolean = true) {

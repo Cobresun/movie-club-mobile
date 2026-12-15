@@ -33,6 +33,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import cobresun.movieclub.app.reviews.presentation.CommentThread
+import cobresun.movieclub.app.filters.domain.ClubFilters
+import cobresun.movieclub.app.core.platform.viewerRegion
+import cobresun.movieclub.app.providers.domain.WatchProvidersRepository
+import kotlinx.coroutines.coroutineScope
 
 
 
@@ -44,6 +48,7 @@ class ListsViewModel(
     private val collapsedListsStore: CollapsedListsStore,
     private val workDetailsRepository: WorkDetailsRepository,
     private val commentsRepository: ReviewCommentsRepository,
+    private val watchProvidersRepository: WatchProvidersRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ListsState())
     val state = _state.asStateFlow()
@@ -202,10 +207,32 @@ class ListsViewModel(
             }
             upNextDeferred.await().onSuccess { up -> _state.update { it.copy(upNextWorkId = up.workId) } }
             _state.update { it.copy(isRefreshing = false) }
-            // The cast filter's names load after the lists, never ahead of first paint (web #663).
-            if (_state.value.clubType == ClubType.MOVIE) {
-                workDetailsRepository.getCastNames(clubSlug, refresh = !initial)
+            loadFilterIndexes(refresh = !initial)
+        }
+    }
+
+    /**
+     * The cast and streaming filters' indexes load after the lists, never ahead of
+     * first paint (web #663, #686), and the services' logos after those.
+     */
+    private suspend fun loadFilterIndexes(refresh: Boolean) = coroutineScope {
+        val type = _state.value.clubType
+        if (type == ClubType.MOVIE) {
+            launch {
+                workDetailsRepository.getCastNames(clubSlug, refresh)
                     .onSuccess { names -> _state.update { it.copy(castNames = names) } }
+            }
+        }
+        val region = viewerRegion()
+        if (region != null && ClubFilters.hasStreaming(type)) {
+            launch {
+                workDetailsRepository.getStreamingServices(clubSlug, region, refresh).onSuccess { services ->
+                    _state.update { it.copy(streamingServices = services) }
+                    if (services.isNotEmpty() && _state.value.streamingLogos.isEmpty()) {
+                        watchProvidersRepository.getServiceLogos(region)
+                            .onSuccess { logos -> _state.update { it.copy(streamingLogos = logos) } }
+                    }
+                }
             }
         }
     }
@@ -336,6 +363,8 @@ class ListsViewModel(
                     setItems(listId, items.filter { it.id != pending.id })
                 }
             }
+            // The new work's cast and services join the filters (the add renewed their caches).
+            loadFilterIndexes(refresh = false)
         }
     }
 

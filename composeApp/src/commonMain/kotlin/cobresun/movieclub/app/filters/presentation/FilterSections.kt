@@ -63,6 +63,7 @@ import cobresun.movieclub.app.filters.domain.RangeFilterOption
 import cobresun.movieclub.app.filters.domain.RangeScale
 import cobresun.movieclub.app.filters.domain.RangeSection
 import org.koin.compose.koinInject
+import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 
 private const val BAR_MIN_HEIGHT = 3f
@@ -82,6 +83,8 @@ fun ChoiceFilterSection(
     facet: List<FilterTarget>,
     selection: FilterSelection.Choice?,
     onSelectionChange: (FilterSelection.Choice?) -> Unit,
+    /** A value's own picture for its chip (a streaming service's logo), if it has one. */
+    valueImage: (String) -> String? = { null },
 ) {
     val haptics = koinInject<HapticFeedback>()
     var search by rememberSaveable(option.key) { mutableStateOf("") }
@@ -128,6 +131,7 @@ fun ChoiceFilterSection(
                         trailing = count.toString(),
                         selected = isSelected,
                         enabled = isSelected || count > 0,
+                        imageUrl = valueImage(value),
                         onClick = {
                             haptics.performTick()
                             onSelectionChange(ChoiceSection.toggle(selection, value))
@@ -290,7 +294,10 @@ private fun RangeThumb() {
     }
 }
 
-/** A pill chip: filled brand blue with a check when picked, dimmed when it would lead nowhere. */
+/**
+ * A pill chip: filled brand blue with a check when picked, dimmed when it would lead
+ * nowhere. A value with a picture ([imageUrl], a service's logo) wears it instead of the check.
+ */
 @Composable
 private fun ValueChip(
     label: String,
@@ -299,6 +306,7 @@ private fun ValueChip(
     enabled: Boolean,
     onClick: () -> Unit,
     showCheck: Boolean = true,
+    imageUrl: String? = null,
 ) {
     FilterChip(
         selected = selected,
@@ -316,10 +324,14 @@ private fun ValueChip(
                 }
             }
         },
-        leadingIcon = if (selected && showCheck) {
-            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
-        } else {
-            null
+        leadingIcon = when {
+            imageUrl != null -> {
+                { ValueLogo(imageUrl, enabled) }
+            }
+            selected && showCheck -> {
+                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            }
+            else -> null
         },
         shape = MaterialTheme.shapes.extraLarge,
         colors = FilterChipDefaults.filterChipColors(
@@ -334,5 +346,18 @@ private fun ValueChip(
             selectedBorderColor = MaterialTheme.colorScheme.primary,
             disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
         ),
+    )
+}
+
+/** A service's logo in a chip: TMDB's square artwork, softly rounded, dimmed with the chip. */
+@Composable
+internal fun ValueLogo(imageUrl: String, enabled: Boolean = true) {
+    AsyncImage(
+        model = imageUrl,
+        contentDescription = null,
+        modifier = Modifier
+            .size(20.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .alpha(if (enabled) 1f else 0.5f),
     )
 }

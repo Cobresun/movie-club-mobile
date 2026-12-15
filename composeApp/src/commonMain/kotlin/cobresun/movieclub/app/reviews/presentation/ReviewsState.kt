@@ -10,6 +10,8 @@ import cobresun.movieclub.app.filters.domain.FilterResults
 import cobresun.movieclub.app.filters.domain.FilterTarget
 import cobresun.movieclub.app.filters.domain.castNamesOf
 import cobresun.movieclub.app.filters.domain.computeFilters
+import cobresun.movieclub.app.filters.domain.streamingServicesOf
+import cobresun.movieclub.app.filters.domain.ClubFilters
 import cobresun.movieclub.app.reviews.domain.ScoredWork
 import kotlinx.datetime.LocalDate
 import cobresun.movieclub.app.core.presentation.UiMessage
@@ -48,6 +50,10 @@ data class ReviewsState(
     val upNextWork: ListedWork? = null,
     /** Cast names by external id, for the cast filter; empty until they load. */
     val castNames: Map<String, List<String>> = emptyMap(),
+    /** Subscription services by external id in the viewer's country, for the streaming filter. */
+    val streamingServices: Map<String, List<String>> = emptyMap(),
+    /** Streaming service logos by name, for the streaming filter's chips. */
+    val streamingLogos: Map<String, String> = emptyMap(),
     /** The Up Next work being moved into reviews; keeps its card up, pending, until it lands. */
     val startingUpNext: ListedWork? = null,
     /** Works on their way onto the reviews list: shown as pending cards until the refetch lands. */
@@ -72,13 +78,21 @@ data class ReviewsState(
 
     /** Filter bar state for the reviews: offered filters, facets, chips and the matches. */
     val filters: FilterResults<Review>
-        get() = memo.get("filters", reviews, filterQuery, clubType, castNames) {
+        get() = memo.get("filters", reviews, filterQuery, clubType, castNames, streamingServices, streamingLogos) {
         computeFilters(
             items = (reviews as? AsyncResult.Success)?.data.orEmpty(),
             query = filterQuery,
             clubType = clubType,
+            valueImages = mapOf(ClubFilters.KEY_STREAMING to streamingLogos),
             id = { it.work.id },
-            target = { FilterTarget(it.work, it.average, castNames.castNamesOf(it.work)) },
+            target = {
+                FilterTarget(
+                    it.work,
+                    it.average,
+                    castNames.castNamesOf(it.work),
+                    streamingServices.streamingServicesOf(it.work),
+                )
+            },
         )
         }
 

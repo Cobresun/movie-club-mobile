@@ -151,7 +151,12 @@ fun SearchFilterBar(
                         },
                         label = { Text(chip.text) },
                         leadingIcon = {
-                            Icon(chip.icon.imageVector, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                            val logo = chip.imageUrl
+                            if (logo != null) {
+                                ValueLogo(logo)
+                            } else {
+                                Icon(chip.icon.imageVector, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                            }
                         },
                         trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) },
                         shape = MaterialTheme.shapes.extraLarge,

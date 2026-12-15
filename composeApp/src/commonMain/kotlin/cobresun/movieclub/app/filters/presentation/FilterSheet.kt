@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Domain
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.RecentActors
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TheaterComedy
@@ -141,6 +142,7 @@ fun FilterSheet(
                                 facet = results.facet(option.key),
                                 selection = selection as? FilterSelection.Choice,
                                 onSelectionChange = { onQueryChange(query.with(option.key, it)) },
+                                valueImage = { results.valueImage(option.key, it) },
                             )
 
                             is RangeFilterOption -> RangeFilterSection(
@@ -222,6 +224,7 @@ internal val FilterIcon.imageVector: ImageVector
         FilterIcon.DIRECTOR -> Icons.Outlined.Campaign
         FilterIcon.CAST -> Icons.Outlined.RecentActors
         FilterIcon.STUDIO -> Icons.Outlined.Domain
+        FilterIcon.STREAMING -> Icons.Outlined.PlayCircleOutline
         FilterIcon.REVIEWED_IN -> Icons.Outlined.EventAvailable
         FilterIcon.AUTHOR -> Icons.Outlined.HistoryEdu
         FilterIcon.SUBJECT -> Icons.Outlined.LocalOffer

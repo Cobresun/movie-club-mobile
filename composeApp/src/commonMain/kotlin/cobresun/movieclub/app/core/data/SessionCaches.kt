@@ -32,6 +32,11 @@ class SessionCaches(val offline: OfflineStore) {
     val allItems = KeyedCache<String, List<ListedWork>>(60.seconds)
     /** Cast names by external id for every work on the club's lists (`list/cast-names`). */
     val castNames = KeyedCache<String, Map<String, List<String>>>(60.seconds)
+    /**
+     * Subscription services by external id for every work on the club's lists, in the
+     * viewer's country (`list/streaming-services`), keyed by slug: the region is the device's.
+     */
+    val streamingServices = KeyedCache<String, Map<String, List<String>>>(60.seconds)
 
     /** Id of a club's hidden reviews list; it never changes. */
     val reviewsListId = KeyedCache<String, String>(Duration.INFINITE)
@@ -42,6 +47,7 @@ class SessionCaches(val offline: OfflineStore) {
         upNext.invalidate(slug)
         allItems.invalidate(slug)
         castNames.invalidate(slug)
+        streamingServices.invalidate(slug)
     }
 
     /**
@@ -57,6 +63,7 @@ class SessionCaches(val offline: OfflineStore) {
         upNext.invalidateAll()
         allItems.invalidateAll()
         castNames.invalidateAll()
+        streamingServices.invalidateAll()
     }
 
     /** The club is gone or renamed for this user: forget everything kept under [slug]. */
@@ -78,6 +85,7 @@ class SessionCaches(val offline: OfflineStore) {
         upNext.clear()
         allItems.clear()
         castNames.clear()
+        streamingServices.clear()
         reviewsListId.clear()
     }
 }
@@ -97,6 +105,7 @@ object OfflineKeys {
     fun allItems(slug: String) = club(slug) + "all-items"
     fun cast(slug: String) = club(slug) + "cast"
     fun castNames(slug: String) = club(slug) + "cast-names"
+    fun streamingServices(slug: String, region: String) = club(slug) + "streaming-services/" + region
     fun workDetails(slug: String, workId: String) = club(slug) + "work/" + workId + "/details"
     fun comments(slug: String, workId: String) = club(slug) + "work/" + workId + "/comments"
 }

@@ -15,4 +15,15 @@ interface WorkDetailsRepository {
      */
     suspend fun getCastNames(clubSlug: String, refresh: Boolean = false): Result<Map<String, List<String>>, DataError.Remote> =
         Result.Success(emptyMap())
+
+    /**
+     * The subscription services every work on the club's lists (reviews included) streams
+     * on in [region] (ISO 3166-1 alpha-2), keyed by external id, for the streaming filter
+     * (web #686). Works streaming nowhere there are left out. Shared for a minute unless [refresh].
+     */
+    suspend fun getStreamingServices(
+        clubSlug: String,
+        region: String,
+        refresh: Boolean = false,
+    ): Result<Map<String, List<String>>, DataError.Remote> = Result.Success(emptyMap())
 }

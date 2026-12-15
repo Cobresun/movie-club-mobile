@@ -27,4 +27,11 @@ interface WatchProvidersRepository {
      * another region.
      */
     suspend fun getProviders(tmdbId: String, region: String): Result<WatchAvailability?, DataError.Remote>
+
+    /**
+     * Logo URLs of the streaming services TMDB lists in [region], keyed by service name
+     * (the names the club's streaming index uses), for the streaming filter's chips.
+     */
+    suspend fun getServiceLogos(region: String): Result<Map<String, String>, DataError.Remote> =
+        Result.Success(emptyMap())
 }

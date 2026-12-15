@@ -16,7 +16,8 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * `GET /api/club/:slug/work/:workId/details`, shared by the reviews and lists sheets, and
- * `GET /api/club/:slug/list/cast-names`, which the cast filter of both reads.
+ * `GET /api/club/:slug/list/cast-names` and `list/streaming-services`, which the cast and
+ * streaming filters of both read.
  */
 class WorkDetailsRepositoryImpl(
     private val httpClient: HttpClient,
@@ -31,6 +32,21 @@ class WorkDetailsRepositoryImpl(
         caches.castNames.get(clubSlug, refresh) {
             caches.offline.readThrough(OfflineKeys.castNames(clubSlug), castNamesSerializer) {
                 safeCall<Map<String, List<String>>> { httpClient.get("$BASE_URL/api/club/$clubSlug/list/cast-names") }
+            }
+        }
+
+    override suspend fun getStreamingServices(
+        clubSlug: String,
+        region: String,
+        refresh: Boolean,
+    ): Result<Map<String, List<String>>, DataError.Remote> =
+        caches.streamingServices.get(clubSlug, refresh) {
+            caches.offline.readThrough(OfflineKeys.streamingServices(clubSlug, region), castNamesSerializer) {
+                safeCall<Map<String, List<String>>> {
+                    httpClient.get("$BASE_URL/api/club/$clubSlug/list/streaming-services") {
+                        url { parameters.append("region", region) }
+                    }
+                }
             }
         }
 

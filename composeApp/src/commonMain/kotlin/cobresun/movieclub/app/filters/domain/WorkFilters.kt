@@ -21,13 +21,17 @@ data class FilterQuery(
     }
 }
 
-/** One removable chip under the search bar ("Horror", "8+"). [value] is null for a range. */
+/**
+ * One removable chip under the search bar ("Horror", "8+"). [value] is null for a range.
+ * [imageUrl] is the value's own picture where it has one (a streaming service's logo).
+ */
 data class ActiveFilterChip(
     val optionKey: String,
     val icon: FilterIcon,
     val label: String,
     val text: String,
     val value: String?,
+    val imageUrl: String? = null,
 ) {
     val id: String get() = if (value == null) optionKey else "$optionKey:$value"
 }
@@ -101,8 +105,13 @@ class FilterResults<T>(
     val isActive: Boolean,
     /** "Show 12 movies", "Show 1 book", "No movies match". */
     val resultLabel: String,
+    /** Per option key, a picture per value (streaming service logos), where known. */
+    private val valueImages: Map<String, Map<String, String>> = emptyMap(),
 ) {
     fun facet(key: String): List<FilterTarget> = facets[key].orEmpty()
+
+    /** The picture [value] of option [key] wears on its chip, if any. */
+    fun valueImage(key: String, value: String): String? = valueImages[key]?.get(value)
 }
 
 /**
@@ -115,6 +124,8 @@ fun <T> computeFilters(
     query: FilterQuery,
     clubType: ClubType,
     excludeKeys: Set<String> = emptySet(),
+    /** Per option key, a picture per value for its chips (streaming service logos). */
+    valueImages: Map<String, Map<String, String>> = emptyMap(),
     id: (T) -> String,
     target: (T) -> FilterTarget,
 ): FilterResults<T> {
@@ -141,7 +152,7 @@ fun <T> computeFilters(
                 }
             )
             is FilterSelection.Choice -> selection.values.map { value ->
-                ActiveFilterChip(option.key, option.icon, option.label, value, value)
+                ActiveFilterChip(option.key, option.icon, option.label, value, value, valueImages[option.key]?.get(value))
             }
         }
     }
@@ -161,5 +172,6 @@ fun <T> computeFilters(
         chips = chips,
         isActive = chips.isNotEmpty() || query.text.isNotBlank(),
         resultLabel = resultLabel,
+        valueImages = valueImages,
     )
 }

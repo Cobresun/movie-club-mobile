@@ -14,13 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import cobresun.movieclub.app.core.domain.onSuccess
 import cobresun.movieclub.app.core.presentation.components.SectionLabel
+import cobresun.movieclub.app.core.platform.viewerRegion
 import cobresun.movieclub.app.providers.domain.WatchAvailability
 import cobresun.movieclub.app.providers.domain.WatchProvidersRepository
 import coil3.compose.AsyncImage
@@ -59,7 +59,7 @@ fun WatchProvidersSection(
     modifier: Modifier = Modifier,
     viewModel: WatchProvidersViewModel = koinViewModel(),
 ) {
-    val region = Locale.current.region.takeIf { it.length == 2 } ?: return
+    val region = viewerRegion() ?: return
     LaunchedEffect(tmdbId, region) { viewModel.load(tmdbId, region) }
     val all by viewModel.availability.collectAsStateWithLifecycle()
     val availability = all["$tmdbId/$region"] ?: return

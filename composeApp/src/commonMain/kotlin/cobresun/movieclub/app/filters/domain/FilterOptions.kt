@@ -9,21 +9,26 @@ import kotlin.math.abs
 
 /**
  * What a filter reads from: the work, plus its club average when it's a review
- * row (null on a watchlist, where nobody has scored it), and its cast names from
+ * row (null on a watchlist, where nobody has scored it), its cast names from
  * the club's cast-names index (web #663: bulk payloads no longer carry them), or
- * null until that has loaded.
+ * null until that has loaded, and the subscription services it streams on in the
+ * viewer's country from the club's streaming index (web #686), empty when none.
  */
 data class FilterTarget(
     val work: Work,
     val averageScore: Double? = null,
     val castNames: List<String>? = null,
+    val streamingServices: List<String> = emptyList(),
 )
 
 /** [work]'s entry in a cast-names index keyed by external id (`list/cast-names`). */
 fun Map<String, List<String>>.castNamesOf(work: Work): List<String>? = work.externalId?.let { this[it] }
 
+/** [work]'s services in a `list/streaming-services` index; empty when it streams nowhere there. */
+fun Map<String, List<String>>.streamingServicesOf(work: Work): List<String> = work.externalId?.let { this[it] }.orEmpty()
+
 /** Which glyph a filter section and its chips wear; presentation maps it to an icon. */
-enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH }
+enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, STREAMING, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH }
 
 /**
  * A single filter exposed by the search filter bar (web `clubType.ts`
@@ -107,8 +112,29 @@ object ClubFilters {
     /** Keys of the filters that only make sense on reviews (watchlists drop them). */
     val reviewOnlyKeys: Set<String> = setOf(KEY_SCORE, KEY_REVIEWED_IN)
 
+    /**
+     * Whether [clubType]'s works stream anywhere, so its views load the club's
+     * streaming index (web `withStreamingServices`). Books have no source.
+     */
+    fun hasStreaming(clubType: ClubType): Boolean = options(clubType).any { it.key == KEY_STREAMING }
+
     const val KEY_SCORE = "average_score"
     const val KEY_REVIEWED_IN = "review_date"
+    /** Web `STREAMING_FILTER_KEY`. */
+    const val KEY_STREAMING = "streaming"
+
+    /**
+     * Where a work streams on subscription in the viewer's country (web #686
+     * `streamingFilter`). Its chips wear the services' logos where known.
+     */
+    private val streamingOn = ChoiceFilterOption(
+        key = KEY_STREAMING,
+        label = "Streaming on",
+        icon = FilterIcon.STREAMING,
+        searchPlaceholder = "Find a service",
+        order = ChoiceOrder.POPULAR,
+        values = { it.streamingServices },
+    )
 
     private val clubScore = RangeFilterOption(
         key = KEY_SCORE,
@@ -177,6 +203,7 @@ object ClubFilters {
             searchPlaceholder = "Find a studio", order = ChoiceOrder.POPULAR,
             values = { it.movie?.productionCompanies.orEmpty() },
         ),
+        streamingOn,
         reviewedIn,
     )
 
