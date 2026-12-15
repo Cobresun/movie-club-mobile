@@ -3,6 +3,8 @@ package cobresun.movieclub.app.stats.presentation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,14 +69,24 @@ fun StatCard(
     }
 }
 
-/** Compact pill segmented control, for switching a card's view. */
+/**
+ * Compact pill segmented control, for switching a card's view. [scrollable]
+ * sizes options to their labels and scrolls sideways, for long lists (years).
+ */
 @Composable
-fun <T> SegmentedToggle(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> SegmentedToggle(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
+) {
     if (options.size < 2) return
     Row(
         modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
             .padding(3.dp),
     ) {
         options.forEach { (value, label) ->
@@ -85,12 +97,12 @@ fun <T> SegmentedToggle(options: List<Pair<T, String>>, selected: T, onSelect: (
             )
             Box(
                 Modifier
-                    .weight(1f)
+                    .then(if (scrollable) Modifier else Modifier.weight(1f))
                     .clip(CircleShape)
                     .background(bg)
                     .semantics { this.selected = isSelected }
                     .clickable(role = Role.Tab) { onSelect(value) }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = if (scrollable) 14.dp else 10.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)

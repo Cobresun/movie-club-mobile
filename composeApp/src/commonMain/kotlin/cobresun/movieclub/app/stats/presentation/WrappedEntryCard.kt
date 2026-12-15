@@ -29,31 +29,50 @@ import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.theme.WrappedColors
 
 /**
- * The way into Club Wrapped from the top of the statistics page (web
- * WrappedEntryCard.vue): one chip per released year. Hidden until a year is out.
+ * The way into Club Wrapped from the statistics page (web WrappedEntryCard.vue):
+ * one chip per released year. Hidden until a year is out. In Wrapped season
+ * ([newYear] set) it leads the page in the story gradient and announces the new
+ * year; the rest of the year it sits quietly at the end of the page.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WrappedEntryCard(years: List<Int>, onOpen: (year: Int) -> Unit, modifier: Modifier = Modifier) {
+fun WrappedEntryCard(years: List<Int>, newYear: Int?, onOpen: (year: Int) -> Unit, modifier: Modifier = Modifier) {
     if (years.isEmpty()) return
-    val ink = WrappedColors.Ink
+    val promoted = newYear != null
+    val ink = if (promoted) WrappedColors.Ink else MaterialTheme.colorScheme.onSurface
+    val muted = if (promoted) WrappedColors.Ink.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val chip = if (promoted) WrappedColors.Ink.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(WrappedColors.Violet))
+            .then(
+                if (promoted) Modifier.background(Brush.linearGradient(WrappedColors.Violet))
+                else Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+            )
             .clickable(onClickLabel = "Open ${years.first()} Wrapped") { onOpen(years.first()) }
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = ink, modifier = Modifier.size(28.dp))
+            Icon(
+                Icons.Outlined.AutoAwesome,
+                null,
+                tint = if (promoted) ink else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(if (promoted) 28.dp else 22.dp),
+            )
             Column {
-                Text("Club Wrapped", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
                 Text(
-                    "Each year's highlights as shareable story cards.",
+                    "Club Wrapped",
+                    style = if (promoted) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                )
+                Text(
+                    if (newYear != null) "Your $newYear Wrapped is out: relive the club's year as shareable story cards."
+                    else "Each year's highlights as shareable story cards.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ink.copy(alpha = 0.8f),
+                    color = muted,
                 )
             }
         }
@@ -66,12 +85,53 @@ fun WrappedEntryCard(years: List<Int>, onOpen: (year: Int) -> Unit, modifier: Mo
                     color = ink,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(ink.copy(alpha = 0.15f))
+                        .background(chip)
                         .semantics { contentDescription = "$year Wrapped" }
                         .clickable { onOpen(year) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
+    }
+}
+
+/**
+ * Last year's Wrapped, announced above the reviews for the first two weeks of
+ * January (web WrappedSeasonBanner.vue). Composed by the club screen, which
+ * passes the year only in season.
+ */
+@Composable
+fun WrappedSeasonBanner(newYear: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = WrappedColors.Ink
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(WrappedColors.Violet))
+            .clickable(onClickLabel = "Open $newYear Wrapped", onClick = onOpen)
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Outlined.AutoAwesome, null, tint = ink, modifier = Modifier.size(28.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Your $newYear Wrapped is here", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(
+                "Relive the club's year as shareable story cards.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.copy(alpha = 0.8f),
+            )
+        }
+        Text(
+            "Open",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = ink,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(ink.copy(alpha = 0.15f))
+                .clickable(onClickLabel = "Open $newYear Wrapped", onClick = onOpen)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }

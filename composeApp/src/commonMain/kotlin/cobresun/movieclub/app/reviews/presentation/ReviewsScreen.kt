@@ -85,6 +85,8 @@ fun ReviewsScreen(
     onAction: (ReviewsAction) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Leads the grid, above search (the nav host's Wrapped season banner). */
+    banner: (@Composable () -> Unit)? = null,
 ) {
     val workType = state.clubType.workType
     LaunchedEffect(Unit) { onAction(ReviewsAction.Shown) }
@@ -133,6 +135,9 @@ fun ReviewsScreen(
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
+                            if (banner != null) {
+                                item(key = "banner", span = { GridItemSpan(maxLineSpan) }) { banner() }
+                            }
                             // Scrolls away with the cards rather than pinning above them.
                             item(key = "search-sort", span = { GridItemSpan(maxLineSpan) }) {
                                 SearchAndSort(state = state, onAction = onAction)

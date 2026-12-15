@@ -18,6 +18,8 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -32,49 +34,103 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.presentation.components.Poster
-import cobresun.movieclub.app.stats.domain.StatsSummary
+import cobresun.movieclub.app.stats.domain.SecondaryTotal
+import cobresun.movieclub.app.stats.domain.StatTotals
+import cobresun.movieclub.app.stats.domain.TotalsRow
+import cobresun.movieclub.app.stats.domain.comparisonText
+import cobresun.movieclub.app.stats.domain.secondaryTotal
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import cobresun.movieclub.app.stats.domain.WorkStat
 import cobresun.movieclub.app.stats.domain.toFixed1
 import kotlin.math.round
 
 /* Headline numbers and club records at the top of the statistics page. */
 
-// --- Summary -----------------------------------------------------------------
+// --- Totals ------------------------------------------------------------------
+
+/**
+ * How much the club got through (web `StatsWidget`): the picked year's totals
+ * above the all-time ones, so both stay in view. Opens on the latest year, the
+ * question the page is most often opened to answer.
+ */
+@Composable
+internal fun StatTotalsSection(totals: StatTotals, clubType: ClubType, modifier: Modifier = Modifier) {
+    val (reveal, animateIn) = rememberReveal()
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    val year = picked?.takeIf { it in totals.byYear } ?: totals.years.firstOrNull()
+    CompositionLocalProvider(LocalAnimateIn provides animateIn) {
+        Column(modifier.fillMaxWidth().then(reveal), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (totals.years.size > 1) {
+                SegmentedToggle(
+                    options = totals.years.map { it to "$it" },
+                    selected = year,
+                    onSelect = { picked = it },
+                    scrollable = totals.years.size > 4,
+                    modifier = if (totals.years.size > 4) Modifier else Modifier.fillMaxWidth(),
+                )
+            }
+            year?.let { totals.byYear[it] }?.let { row ->
+                TotalsTiles(row, clubType)
+                row.comparisonText()?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            TotalsTiles(totals.allTime, clubType)
+        }
+    }
+}
 
 @Composable
-fun SummaryTiles(summary: StatsSummary, clubType: ClubType) {
-    val isMovie = clubType == ClubType.MOVIE
-    val (reveal, animateIn) = rememberReveal()
-    CompositionLocalProvider(LocalAnimateIn provides animateIn) {
-        Row(Modifier.fillMaxWidth().then(reveal), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val works = rememberCountUp(summary.workCount)
-            SummaryTile(
-                icon = if (isMovie) Icons.Outlined.Movie else Icons.AutoMirrored.Outlined.MenuBook,
-                value = works.toString(),
-                label = if (isMovie) "movies watched" else "books read",
-                modifier = Modifier.weight(1f),
-            )
-            if (isMovie) {
+private fun TotalsTiles(row: TotalsRow, clubType: ClubType) {
+    val period = row.year?.let { "in $it" } ?: "all time"
+    val summary = row.summary
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val works = rememberCountUp(summary.workCount)
+        SummaryTile(
+            icon = clubType.countIcon(),
+            value = groupThousands(works.toLong()),
+            label = "${clubType.countLabel()} $period",
+            detail = row.yourCount?.let { "you rated $it" },
+            modifier = Modifier.weight(1f),
+        )
+        when (val secondary = clubType.secondaryTotal) {
+            SecondaryTotal.WATCH_TIME -> {
                 val minutes = rememberCountUp(summary.runtimeMinutes)
                 val totalHours = summary.runtimeMinutes / 60
                 val days = if (totalHours > 24) (totalHours / 24.0).let { round(it).toInt() } else 0
                 SummaryTile(
                     icon = Icons.Outlined.Schedule,
                     value = "${minutes / 60}h ${minutes % 60}m",
-                    label = "watch time" + if (days > 0) " (${plural(days, "day")})" else "",
+                    label = (if (days > 0) "watch time (${plural(days, "day")})" else "watch time") + " $period",
                     modifier = Modifier.weight(1f),
                 )
-            } else if (summary.pageCount > 0) {
+            }
+            SecondaryTotal.PAGES_READ -> if (!secondary.hideWhenZero || summary.pageCount > 0) {
                 val pages = rememberCountUp(summary.pageCount)
-                SummaryTile(Icons.Outlined.Description, groupThousands(pages.toLong()), "pages read", Modifier.weight(1f))
+                SummaryTile(Icons.Outlined.Description, groupThousands(pages.toLong()), "pages read $period", Modifier.weight(1f))
             }
-            summary.clubAverage?.let {
-                SummaryTile(Icons.Outlined.StarOutline, fmt(it), "avg score", Modifier.weight(1f), accent = scoreColor())
-            }
+            null -> Unit
+        }
+        summary.clubAverage?.let {
+            SummaryTile(Icons.Outlined.StarOutline, fmt(it), "avg score $period", Modifier.weight(1f), accent = scoreColor())
         }
     }
 }
 
+private fun ClubType.countIcon(): ImageVector = when (this) {
+    ClubType.MOVIE -> Icons.Outlined.Movie
+    ClubType.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
+}
+
+/** Web `clubTypeStats(type).countLabel`. */
+private fun ClubType.countLabel(): String = when (this) {
+    ClubType.MOVIE -> "movies watched"
+    ClubType.BOOK -> "books read"
+}
 
 @Composable
 private fun SummaryTile(
@@ -83,6 +139,7 @@ private fun SummaryTile(
     label: String,
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.primary,
+    detail: String? = null,
 ) {
     Column(
         modifier
@@ -92,8 +149,18 @@ private fun SummaryTile(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Long totals ("1,204h 30m") shrink to fit a narrow tile rather than clip.
+        Text(
+            value,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineSmall.fontSize),
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (detail != null) {
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

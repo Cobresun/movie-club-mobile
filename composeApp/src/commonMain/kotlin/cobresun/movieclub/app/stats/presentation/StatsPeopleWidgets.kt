@@ -47,6 +47,7 @@ import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.stats.domain.PersonStat
 import cobresun.movieclub.app.stats.domain.ReviewerTitle
+import cobresun.movieclub.app.stats.domain.WorkStat
 import cobresun.movieclub.app.stats.domain.toFixed1
 import cobresun.movieclub.app.theme.chartSeriesColor
 
@@ -234,5 +235,78 @@ internal fun ReviewerLeaderboardCard(model: StatsModel, members: List<Member>) {
                 }
             }
         }
+    }
+}
+
+// --- Who picks best ----------------------------------------------------------
+
+/** Web `PickerLeaderboardWidget`: members ranked by the club's average for the works they added. */
+@Composable
+internal fun PickerLeaderboardCard(model: StatsModel, clubType: ClubType) {
+    val entries = model.pickers
+    if (entries.size < 2) return
+    val noun = nouns(clubType).first
+    StatCard("Who Picks Best?", subtitle = "Club average for the ${noun}s each member added") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            entries.forEachIndexed { index, e ->
+                val badge = when (index) {
+                    0 -> "Best Taste" to goodColor()
+                    entries.lastIndex -> "Worst Taste" to badColor()
+                    else -> null
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(e.member.name, e.member.imageUrl, size = 36.dp)
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    e.member.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                badge?.let { (label, color) ->
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = color,
+                                        maxLines = 1,
+                                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            Text("${plural(e.pickCount, noun)} added", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(e.averageScore.toFixed1(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    PickLine("Best pick", e.best, goodColor())
+                    if (e.pickCount > 1) PickLine("Worst pick", e.worst, badColor())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickLine(label: String, pick: WorkStat, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color)
+        Text(
+            "${pick.work.title} (${pick.value.toFixed1()})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

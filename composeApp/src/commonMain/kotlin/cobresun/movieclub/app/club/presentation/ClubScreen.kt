@@ -72,6 +72,10 @@ import cobresun.movieclub.app.core.presentation.platform.rememberShareSheet
 import org.koin.compose.koinInject
 import cobresun.movieclub.app.stats.presentation.StatsAction
 import cobresun.movieclub.app.stats.presentation.StatsScreen
+import cobresun.movieclub.app.stats.presentation.WrappedSeasonBanner
+import cobresun.movieclub.app.stats.domain.isWrappedSeason
+import cobresun.movieclub.app.stats.domain.newWrappedYear
+import cobresun.movieclub.app.stats.domain.scoredReviews
 import cobresun.movieclub.app.stats.presentation.StatsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -251,10 +255,18 @@ fun ClubScreenRoot(
                 when (tab) {
                     ClubTab.REVIEWS -> {
                       val reviewsState by reviewsViewModel.state.collectAsStateWithLifecycle()
+                      // Last year's Wrapped is promoted here for the first two weeks of January.
+                      val loadedReviews = (reviewsState.reviews as? AsyncResult.Success)?.data
+                      val newWrappedYear = remember(loadedReviews) {
+                          loadedReviews?.takeIf { isWrappedSeason() }?.let { newWrappedYear(scoredReviews(it)) }
+                      }
                       ReviewsScreen(
                         state = reviewsState,
                         onAction = reviewsViewModel::onAction,
                         onAddClick = { addTarget = ClubTab.REVIEWS },
+                        banner = newWrappedYear?.let { year ->
+                            { WrappedSeasonBanner(year, onOpen = { onOpenWrapped(year) }, Modifier.padding(bottom = 4.dp)) }
+                        },
                       )
                     }
 
