@@ -254,7 +254,7 @@ private fun FormCard(content: @Composable ColumnScope.() -> Unit) {
 private val CLUB_TYPE_CHOICES = listOf(
     ClubType.MOVIE to "Watchlist, reviews and awards",
     ClubType.BOOK to "Reading list and reviews",
-    ClubType.TV to "Watchlist and episode-by-episode reviews",
+    ClubType.TV to "Watchlist and episode reviews",
 )
 
 @Composable
