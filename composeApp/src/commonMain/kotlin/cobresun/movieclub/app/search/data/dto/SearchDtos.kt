@@ -30,6 +30,22 @@ data class TmdbMovieDto(
 )
 
 @Serializable
+data class TmdbTvShowsDto(
+    val results: List<TmdbTvShowDto> = emptyList(),
+    val page: Int = 1,
+    @SerialName("total_pages") val totalPages: Int = 1,
+)
+
+/** A show from TMDB TV search or a TV collection (web `TMDBTvSearchResult`). */
+@Serializable
+data class TmdbTvShowDto(
+    val id: Int,
+    val name: String = "",
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+)
+
+@Serializable
 data class GoogleBooksSearchDto(
     val items: List<GoogleBooksVolumeDto>? = null,
 )

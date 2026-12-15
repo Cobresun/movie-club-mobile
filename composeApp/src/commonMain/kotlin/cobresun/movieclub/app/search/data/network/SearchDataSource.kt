@@ -6,6 +6,7 @@ import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.search.data.dto.GoogleBooksSearchDto
 import cobresun.movieclub.app.search.data.dto.TmdbMoviesDto
+import cobresun.movieclub.app.search.data.dto.TmdbTvShowsDto
 import cobresun.movieclub.app.search.data.dto.WorkRecommendationDto
 import cobresun.movieclub.app.core.domain.Constants.BASE_URL
 import io.ktor.client.HttpClient
@@ -15,6 +16,9 @@ interface SearchDataSource {
     /** A page of a TMDB movie collection: popular, now_playing, upcoming or top_rated. */
     suspend fun movieCollection(collection: String, page: Int): Result<TmdbMoviesDto, DataError.Remote>
     suspend fun searchMovies(query: String): Result<TmdbMoviesDto, DataError.Remote>
+    /** A page of a TMDB TV collection: popular, on_the_air or top_rated. */
+    suspend fun tvCollection(collection: String, page: Int): Result<TmdbTvShowsDto, DataError.Remote>
+    suspend fun searchTv(query: String): Result<TmdbTvShowsDto, DataError.Remote>
     suspend fun searchBooks(
         query: String,
         maxResults: Int = 20,
@@ -44,6 +48,27 @@ class KtorSearchDataSource(
 
     override suspend fun searchMovies(query: String): Result<TmdbMoviesDto, DataError.Remote> = safeCall {
         httpClient.get("$TMDB_BASE_URL/search/movie") {
+            url {
+                parameters.append("api_key", BuildKonfig.TMDB_API_KEY)
+                parameters.append("query", query)
+                parameters.append("language", "en-US")
+                parameters.append("include_adult", "false")
+            }
+        }
+    }
+
+    override suspend fun tvCollection(collection: String, page: Int): Result<TmdbTvShowsDto, DataError.Remote> = safeCall {
+        httpClient.get("$TMDB_BASE_URL/tv/$collection") {
+            url {
+                parameters.append("api_key", BuildKonfig.TMDB_API_KEY)
+                parameters.append("language", "en-US")
+                parameters.append("page", page.toString())
+            }
+        }
+    }
+
+    override suspend fun searchTv(query: String): Result<TmdbTvShowsDto, DataError.Remote> = safeCall {
+        httpClient.get("$TMDB_BASE_URL/search/tv") {
             url {
                 parameters.append("api_key", BuildKonfig.TMDB_API_KEY)
                 parameters.append("query", query)

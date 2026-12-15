@@ -32,12 +32,21 @@ class WorkSearchRepositoryImpl(
             WorkType.BOOK -> retryOnRateLimit { dataSource.searchBooks(trimmed) }.map { dto ->
                 dto.items.orEmpty().sortedByPopularity().map { it.toSearchResult() }
             }
+
+            WorkType.TV -> dataSource.searchTv(trimmed).map { dto -> dto.results.map { it.toSearchResult() } }
         }
     }
 
     override suspend fun browse(type: WorkType, tabKey: String, page: Int): Result<BrowsePage, DataError.Remote> =
         when (type) {
             WorkType.MOVIE -> dataSource.movieCollection(tabKey, page).map { dto ->
+                BrowsePage(
+                    results = dto.results.map { it.toSearchResult() },
+                    nextPage = if (dto.page < dto.totalPages) dto.page + 1 else null,
+                )
+            }
+
+            WorkType.TV -> dataSource.tvCollection(tabKey, page).map { dto ->
                 BrowsePage(
                     results = dto.results.map { it.toSearchResult() },
                     nextPage = if (dto.page < dto.totalPages) dto.page + 1 else null,

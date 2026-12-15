@@ -4,6 +4,7 @@ import cobresun.movieclub.app.core.data.mappers.tmdbImageUrl
 import cobresun.movieclub.app.core.domain.WorkType
 import cobresun.movieclub.app.search.data.dto.GoogleBooksVolumeDto
 import cobresun.movieclub.app.search.data.dto.TmdbMovieDto
+import cobresun.movieclub.app.search.data.dto.TmdbTvShowDto
 import cobresun.movieclub.app.search.domain.WorkSearchResult
 import cobresun.movieclub.app.search.domain.WorkRecommendation
 import cobresun.movieclub.app.search.data.dto.WorkRecommendationDto
@@ -13,6 +14,18 @@ fun TmdbMovieDto.toSearchResult(): WorkSearchResult = WorkSearchResult(
     externalId = id.toString(),
     title = title,
     subtitle = releaseDate?.take(4)?.takeIf { it.length == 4 },
+    imageUrl = tmdbImageUrl(posterPath, "w342"),
+)
+
+/**
+ * TV search and browse return shows, never seasons or episodes: a club adds a series
+ * and works down into it, so the only address a result carries is a bare show id.
+ */
+fun TmdbTvShowDto.toSearchResult(): WorkSearchResult = WorkSearchResult(
+    type = WorkType.TV,
+    externalId = id.toString(),
+    title = name,
+    subtitle = firstAirDate?.take(4)?.takeIf { it.length == 4 },
     imageUrl = tmdbImageUrl(posterPath, "w342"),
 )
 

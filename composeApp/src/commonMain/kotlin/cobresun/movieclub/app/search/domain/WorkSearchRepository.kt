@@ -3,6 +3,8 @@ package cobresun.movieclub.app.search.domain
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.clubType
+import cobresun.movieclub.app.core.domain.config
 
 /**
  * A media-agnostic search hit, ready to be added to a club list.
@@ -29,7 +31,7 @@ data class BrowsePage(val results: List<WorkSearchResult>, val nextPage: Int?)
 /** A work recommended to a club, best first, with the reviewed works it grew from. */
 data class WorkRecommendation(val work: WorkSearchResult, val similarTo: List<String>)
 
-/** Web `clubTypeConfig(...).browseTabs`: TMDB collections for movies, Google Books subjects for books. */
+/** Web `clubTypeConfig(...).browseTabs`: TMDB collections for movies and TV, Google Books subjects for books. */
 fun browseTabs(type: WorkType): List<BrowseTab> = when (type) {
     WorkType.MOVIE -> listOf(
         BrowseTab("popular", "Popular"),
@@ -44,10 +46,15 @@ fun browseTabs(type: WorkType): List<BrowseTab> = when (type) {
         BrowseTab("biography", "Biography"),
         BrowseTab("history", "History"),
     )
+    WorkType.TV -> listOf(
+        BrowseTab("popular", "Popular"),
+        BrowseTab("on_the_air", "On the Air"),
+        BrowseTab("top_rated", "Top Rated"),
+    )
 }
 
 /** Only movie clubs have a source of similar works (web `supportsRecommendations`). */
-val WorkType.supportsRecommendations: Boolean get() = this == WorkType.MOVIE
+val WorkType.supportsRecommendations: Boolean get() = clubType.config.supportsRecommendations
 
 /**
  * Searches the external catalogue matching a club's media type: TMDB for

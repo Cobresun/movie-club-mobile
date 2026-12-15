@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.composed
@@ -61,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.clubType
+import cobresun.movieclub.app.core.domain.config
+import cobresun.movieclub.app.core.presentation.components.icon
 import cobresun.movieclub.app.core.presentation.components.EmptyState
 import cobresun.movieclub.app.core.presentation.components.ErrorState
 import cobresun.movieclub.app.core.presentation.components.SectionLabel
@@ -259,11 +260,11 @@ fun AddWorkSheet(
                 if (nothingShown) fullSpan("hint") {
                     // Web's hint: why Recommended is empty, or the club type's search hint.
                     val hint = when {
-                        !state.showingRecommendations -> "Search for a ${workType.noun} to add."
+                        !state.showingRecommendations -> workType.clubType.config.searchHint
                         recommendations is AsyncResult.Error -> "Recommendations couldn't be loaded. Try again later."
                         else -> "No recommendations yet. They're drawn from the ${workType.noun}s your club has scored."
                     }
-                    SearchHint(icon = if (workType == WorkType.BOOK) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Movie, message = hint)
+                    SearchHint(icon = workType.clubType.icon(), message = hint)
                 }
             }
         }
