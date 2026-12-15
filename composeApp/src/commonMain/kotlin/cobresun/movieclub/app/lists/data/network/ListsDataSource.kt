@@ -5,6 +5,7 @@ import cobresun.movieclub.app.core.data.safeCall
 import cobresun.movieclub.app.core.domain.Constants.BASE_URL
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
+import cobresun.movieclub.app.lists.data.dto.AddedByDto
 import cobresun.movieclub.app.lists.data.dto.ListInsertDto
 import cobresun.movieclub.app.lists.data.dto.ListTitleDto
 import cobresun.movieclub.app.lists.data.dto.MoveItemDto
@@ -33,6 +34,7 @@ interface ListsDataSource {
     suspend fun removeItem(clubSlug: String, listId: String, workId: String): Result<Unit, DataError.Remote>
     suspend fun reorderItems(clubSlug: String, listId: String, body: ReorderItemsDto): Result<Unit, DataError.Remote>
     suspend fun moveItem(clubSlug: String, listId: String, workId: String, body: MoveItemDto): Result<Unit, DataError.Remote>
+    suspend fun updateAddedBy(clubSlug: String, listId: String, workId: String, body: AddedByDto): Result<Unit, DataError.Remote>
     suspend fun getNextWork(clubSlug: String): Result<NextWorkDto, DataError.Remote>
     suspend fun setNextWork(clubSlug: String, body: NextWorkDto): Result<Unit, DataError.Remote>
     suspend fun clearNextWork(clubSlug: String): Result<Unit, DataError.Remote>
@@ -81,6 +83,14 @@ class KtorListsDataSource(
         body: MoveItemDto,
     ): Result<Unit, DataError.Remote> =
         safeCall { httpClient.post("${list(clubSlug)}/$listId/items/$workId/move") { setBody(body) } }
+
+    override suspend fun updateAddedBy(
+        clubSlug: String,
+        listId: String,
+        workId: String,
+        body: AddedByDto,
+    ): Result<Unit, DataError.Remote> =
+        safeCall { httpClient.put("${list(clubSlug)}/$listId/items/$workId/added-by") { setBody(body) } }
 
     override suspend fun getNextWork(clubSlug: String): Result<NextWorkDto, DataError.Remote> =
         safeCall { httpClient.get("${club(clubSlug)}/nextWork") }

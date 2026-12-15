@@ -186,6 +186,7 @@ fun ListsScreen(
                 detail = detail,
                 isUpNext = work.id == state.upNextWorkId,
                 addedBy = work.addedByUserId?.let { state.members[it] },
+                members = state.members.values.toList(),
                 lists = state.listsOrEmpty,
                 currentUserId = state.currentUserId,
                 hapticFeedback = hapticFeedback,

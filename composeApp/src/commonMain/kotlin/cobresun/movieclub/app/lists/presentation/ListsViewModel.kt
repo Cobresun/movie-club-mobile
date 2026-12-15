@@ -98,6 +98,7 @@ class ListsViewModel(
                 runItemOp(ListItemOp.Move(action.work, action.fromListId, action.destinationListId))
             }
             is ListsAction.MoveToReviews -> moveToReviews(action.work, action.fromListId)
+            is ListsAction.ChangeAddedBy -> changeAddedBy(action.work, action.listId, action.userId)
             ListsAction.LoadAllItems -> loadAllItems()
             is ListsAction.Reorder -> reorder(action.listId, action.workIds, action.droppedId)
             is ListsAction.Shuffle -> shuffle(action.listId)
@@ -407,6 +408,26 @@ class ListsViewModel(
                     val verb = if (op is ListItemOp.Move) "move" else "remove"
                     emitError(error, "$verb ${work.title}") { runItemOp(op) }
                 }
+        }
+    }
+
+    /**
+     * Web `useUpdateAddedBy`: the card and sheet show the new adder at once, and go
+     * back if the server says no.
+     */
+    private fun changeAddedBy(work: Work, listId: String, userId: String?) {
+        if (work.isPending) return
+        fun withAdder(adder: String?) = _state.value.itemsOrEmpty(listId).map { if (it.id == work.id) it.copy(addedByUserId = adder) else it }
+        val previous = (_state.value.itemsOrEmpty(listId).firstOrNull { it.id == work.id } ?: return).addedByUserId
+        if (previous == userId) return
+        setItems(listId, withAdder(userId))
+        viewModelScope.launch {
+            listsRepository.setAddedBy(clubSlug, listId, work.id, userId).onError { error ->
+                // Only undo our own change: a reload since may have brought a newer one.
+                val now = _state.value.itemsOrEmpty(listId).firstOrNull { it.id == work.id }
+                if (now?.addedByUserId == userId) setItems(listId, withAdder(previous))
+                emitError(error, "change who added ${work.title}") { changeAddedBy(work, listId, userId) }
+            }
         }
     }
 

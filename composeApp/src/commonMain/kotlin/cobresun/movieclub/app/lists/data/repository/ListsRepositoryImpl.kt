@@ -14,6 +14,7 @@ import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.map
 import cobresun.movieclub.app.core.domain.onSuccess
+import cobresun.movieclub.app.lists.data.dto.AddedByDto
 import cobresun.movieclub.app.lists.data.dto.ListInsertDto
 import cobresun.movieclub.app.lists.data.dto.ListTitleDto
 import cobresun.movieclub.app.lists.data.dto.MoveItemDto
@@ -127,6 +128,15 @@ class ListsRepositoryImpl(
     ): Result<Unit, DataError.Remote> =
         dataSource.moveItem(clubSlug, listId, workId, MoveItemDto(destinationListId))
             .onSuccess { listsChanged(clubSlug) }
+
+    override suspend fun setAddedBy(
+        clubSlug: String,
+        listId: String,
+        workId: String,
+        userId: String?,
+    ): Result<Unit, DataError.Remote> =
+        // Up Next and the reviews carry who added a work too.
+        dataSource.updateAddedBy(clubSlug, listId, workId, AddedByDto(userId)).onSuccess { listsChanged(clubSlug) }
 
     override suspend fun getReviewsListId(clubSlug: String): Result<String, DataError.Remote> =
         previews.reviewsListId(clubSlug)

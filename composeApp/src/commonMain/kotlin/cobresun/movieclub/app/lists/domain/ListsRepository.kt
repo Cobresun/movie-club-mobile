@@ -75,6 +75,17 @@ interface ListsRepository {
         destinationListId: String,
     ): Result<Unit, DataError.Remote>
 
+    /**
+     * Sets who added [workId] on [listId] to member [userId], or clears it when null
+     * (web #597, #630). [listId] may be the reviews list's id.
+     */
+    suspend fun setAddedBy(
+        clubSlug: String,
+        listId: String,
+        workId: String,
+        userId: String?,
+    ): Result<Unit, DataError.Remote>
+
     /** Id of the hidden reviews system list. */
     suspend fun getReviewsListId(clubSlug: String): Result<String, DataError.Remote>
 

@@ -23,6 +23,10 @@ data class ReorderItemsDto(val workIds: List<String>)
 @Serializable
 data class MoveItemDto(val destinationListId: String)
 
+/** `PUT list/:listId/items/:workId/added-by`: leaving [userId] out (null) clears who added it. */
+@Serializable
+data class AddedByDto(val userId: String? = null)
+
 @Serializable
 data class ListInsertDto(
     val type: String,

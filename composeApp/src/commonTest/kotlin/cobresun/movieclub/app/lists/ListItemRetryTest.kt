@@ -54,7 +54,7 @@ class ListItemRetryTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(dispatcher)
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun work(id: String) = Work(id, WorkType.MOVIE, "Title $id", "", null, null, null, null, null)
+    private fun work(id: String, addedBy: String? = null) = Work(id, WorkType.MOVIE, "Title $id", "", null, null, null, addedBy, null)
 
     private class FakeLists(val items: MutableMap<String, MutableList<Work>>) : ListsRepository {
         var fail = true
@@ -86,6 +86,12 @@ class ListItemRetryTest {
         override suspend fun moveItem(clubSlug: String, listId: String, workId: String, destinationListId: String): Result<Unit, DataError.Remote> {
             moveCalls += Triple(listId, workId, destinationListId)
             return if (fail) Result.Error(DataError.Remote.NO_INTERNET) else ok(Unit)
+        }
+        var failAddedBy = false
+        val addedByCalls = mutableListOf<Triple<String, String, String?>>()
+        override suspend fun setAddedBy(clubSlug: String, listId: String, workId: String, userId: String?): Result<Unit, DataError.Remote> {
+            addedByCalls += Triple(listId, workId, userId)
+            return if (failAddedBy) Result.Error(DataError.Remote.NO_INTERNET) else ok(Unit)
         }
         override suspend fun getReviewsListId(clubSlug: String) = ok("reviews")
         override suspend fun getUpNext(clubSlug: String, refresh: Boolean) = ok(UpNext(workId = null))
@@ -220,6 +226,46 @@ class ListItemRetryTest {
 
         advanceUntilIdle()
         assertEquals(listOf("1", "w-348"), vm.items("a"))
+    }
+
+    @Test
+    fun changingWhoAddedShowsAtOnceAndCanClear() = runTest(dispatcher) {
+        val repo = FakeLists(mutableMapOf("a" to mutableListOf(work("1", addedBy = "u1"))))
+        val vm = setUpViewModel(repo)
+
+        vm.onAction(ListsAction.ChangeAddedBy(work("1", addedBy = "u1"), "a", "u2"))
+        assertEquals("u2", vm.state.value.itemsOrEmpty("a").single().addedByUserId, "optimistic")
+        advanceUntilIdle()
+        vm.onAction(ListsAction.ChangeAddedBy(work("1", addedBy = "u2"), "a", null))
+        advanceUntilIdle()
+
+        assertEquals(null, vm.state.value.itemsOrEmpty("a").single().addedByUserId)
+        assertEquals(listOf(Triple("a", "1", "u2"), Triple("a", "1", null)), repo.addedByCalls)
+    }
+
+    @Test
+    fun failedAddedByChangeRollsBack() = runTest(dispatcher) {
+        val repo = FakeLists(mutableMapOf("a" to mutableListOf(work("1", addedBy = "u1"))))
+        repo.failAddedBy = true
+        val vm = setUpViewModel(repo)
+        val event = async { vm.events.first { it is ListsEvent.Message } as ListsEvent.Message }
+
+        vm.onAction(ListsAction.ChangeAddedBy(work("1", addedBy = "u1"), "a", "u2"))
+        advanceUntilIdle()
+
+        assertEquals("u1", vm.state.value.itemsOrEmpty("a").single().addedByUserId)
+        assertNotNull(event.await().message.onAction, "failure offers Retry")
+    }
+
+    @Test
+    fun choosingTheCurrentAdderSendsNothing() = runTest(dispatcher) {
+        val repo = FakeLists(mutableMapOf("a" to mutableListOf(work("1", addedBy = "u1"))))
+        val vm = setUpViewModel(repo)
+
+        vm.onAction(ListsAction.ChangeAddedBy(work("1", addedBy = "u1"), "a", "u1"))
+        advanceUntilIdle()
+
+        assertTrue(repo.addedByCalls.isEmpty())
     }
 
     private fun <T> TestScope.async(block: suspend () -> T) =

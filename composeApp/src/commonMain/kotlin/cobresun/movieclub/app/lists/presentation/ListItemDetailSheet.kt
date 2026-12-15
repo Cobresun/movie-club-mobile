@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,6 +62,7 @@ import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
 import cobresun.movieclub.app.core.platform.HapticFeedback
+import cobresun.movieclub.app.core.presentation.components.AddedByPickerSheet
 import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.core.presentation.components.ConfirmSheet
 import cobresun.movieclub.app.core.presentation.components.SheetSnackbarHost
@@ -82,7 +85,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * A list item's details (web `ListItemDetailsDrawer`): hero with who added it,
- * move/remove pills, synopsis, cast, details, where to watch and the comment
+ * move / change who added / remove pills, synopsis, cast, details, where to watch and the comment
  * thread, with "Mark as watched" and the Up Next pin in a sticky footer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,6 +95,8 @@ fun ListItemDetailSheet(
     detail: ListItemDetailState,
     isUpNext: Boolean,
     addedBy: Member?,
+    /** The club's members, for "Change who added". */
+    members: List<Member>,
     lists: List<WorkList>,
     currentUserId: String?,
     hapticFeedback: HapticFeedback,
@@ -103,6 +108,7 @@ fun ListItemDetailSheet(
     val sheetState = rememberAppSheetState()
     val scope = rememberCoroutineScope()
     var confirmRemove by remember { mutableStateOf(false) }
+    var pickingAdder by remember { mutableStateOf(false) }
     val otherLists = lists.filter { it.id != detail.listId }
     val fullDetails = (detail.details as? AsyncResult.Success)?.data
     val shown = if (fullDetails != null) work.copy(details = fullDetails) else work
@@ -136,6 +142,11 @@ fun ListItemDetailSheet(
                     ActionPills(
                         otherLists = otherLists,
                         onMove = { listId -> closeThen { onAction(ListsAction.MoveWork(work, detail.listId, listId)) } },
+                        onChangeAddedBy = if (members.isNotEmpty()) {
+                            { pickingAdder = true }
+                        } else {
+                            null
+                        },
                         onRemove = { confirmRemove = true },
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                     )
@@ -200,6 +211,15 @@ fun ListItemDetailSheet(
         }
     }
 
+    if (pickingAdder) {
+        AddedByPickerSheet(
+            members = members,
+            selectedId = addedBy?.id,
+            onSelect = { onAction(ListsAction.ChangeAddedBy(work, detail.listId, it)) },
+            onDismiss = { pickingAdder = false },
+        )
+    }
+
     if (confirmRemove) {
         ConfirmSheet(
             destructive = true,
@@ -231,15 +251,18 @@ private fun AddedLine(work: Work, addedBy: Member?) {
     }
 }
 
+/** Web's wrapping row of pills: Move to list, Change who added, Remove from list. */
 @Composable
 private fun ActionPills(
     otherLists: List<WorkList>,
     onMove: (String) -> Unit,
+    /** Null when there are no members to pick from yet. */
+    onChangeAddedBy: (() -> Unit)?,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (otherLists.isNotEmpty()) {
             Box {
                 Pill(
@@ -262,6 +285,17 @@ private fun ActionPills(
                         )
                     }
                 }
+            }
+        }
+        if (onChangeAddedBy != null) {
+            Pill(
+                onClick = onChangeAddedBy,
+                background = MaterialTheme.colorScheme.surfaceContainerHighest,
+                content = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Icon(Icons.Outlined.PersonOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text("Change who added", style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }
         Pill(onClick = onRemove, background = Color.Transparent, content = MaterialTheme.colorScheme.error) {

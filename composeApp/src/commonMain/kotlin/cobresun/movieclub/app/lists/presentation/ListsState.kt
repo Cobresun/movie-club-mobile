@@ -144,6 +144,8 @@ sealed interface ListsAction {
     data class SetUpNext(val work: Work) : ListsAction
     data object ClearUpNext : ListsAction
     data class MoveWork(val work: Work, val fromListId: String, val destinationListId: String) : ListsAction
+    /** Sets who added [work] on [listId] to member [userId], or no one when null (web #597, #630). */
+    data class ChangeAddedBy(val work: Work, val listId: String, val userId: String?) : ListsAction
     /** Moves [work] from [fromListId] into reviews. */
     data class MoveToReviews(val work: Work, val fromListId: String) : ListsAction
 
