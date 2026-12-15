@@ -45,6 +45,19 @@ interface ReviewsRepository {
         score: Double,
     ): Result<ScoreSave, DataError.Remote>
 
+    /**
+     * Scores TV episode [episodeAddress] (`"95396:1:4"`) of show [showWorkId] before it is a
+     * work: the server creates the episode on its first score (web #542). Queued offline
+     * like [saveScore].
+     */
+    suspend fun saveEpisodeScore(
+        clubSlug: String,
+        showWorkId: String,
+        episodeAddress: String,
+        userId: String,
+        score: Double,
+    ): Result<ScoreSave, DataError.Remote>
+
     /** A review as its public share link shows it; works for clubs you're not in. */
     suspend fun getSharedReview(clubSlug: String, workId: String): Result<SharedReview, DataError.Remote>
 

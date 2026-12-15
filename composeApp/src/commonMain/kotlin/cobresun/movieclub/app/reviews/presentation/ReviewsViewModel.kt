@@ -40,6 +40,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import cobresun.movieclub.app.core.domain.TvAddress
+import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.reviews.domain.ReviewTree
+import cobresun.movieclub.app.reviews.domain.TvSeasonRepository
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 
 
@@ -53,6 +60,7 @@ class ReviewsViewModel(
     private val listsRepository: ListsRepository,
     private val workDetailsRepository: WorkDetailsRepository,
     private val watchProvidersRepository: WatchProvidersRepository,
+    private val tvSeasonRepository: TvSeasonRepository,
 ) : ViewModel() {
 
     // The search text and open details sheet survive process death like the selected tab does.
@@ -61,6 +69,7 @@ class ReviewsViewModel(
             clubSlug = clubSlug,
             filterQuery = FilterQuery(text = savedStateHandle.get<String>(KEY_QUERY).orEmpty()),
             detail = savedStateHandle.get<String>(KEY_DETAIL)?.let { ReviewDetailState(it) },
+            tv = TvListState(today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()),
         )
     )
     val state = _state.asStateFlow()
@@ -119,7 +128,14 @@ class ReviewsViewModel(
 
             is ReviewsAction.OpenDetail -> {
                 savedStateHandle[KEY_DETAIL] = action.workId
-                _state.update { it.copy(detail = ReviewDetailState(action.workId)) }
+                _state.update { s ->
+                    // Opening a TV show's details (Up Next, a fresh add) opens its row too.
+                    val show = s.review(action.workId)?.let(s::showOf)
+                    s.copy(
+                        detail = ReviewDetailState(action.workId),
+                        tv = if (show == null) s.tv else s.tv.copy(openShowIds = s.openShowIds + show.showId),
+                    )
+                }
                 loadDetail(action.workId)
             }
 
@@ -128,6 +144,19 @@ class ReviewsViewModel(
                 _state.update { it.copy(detail = null) }
             }
             is ReviewsAction.SaveScore -> saveScore(action.workId, action.score)
+            is ReviewsAction.SaveEpisodeScore -> saveEpisodeScore(action.showWorkId, action.address, action.score)
+            is ReviewsAction.ToggleShow -> _state.update { s ->
+                val open = s.openShowIds
+                s.copy(tv = s.tv.copy(openShowIds = if (action.showId in open) open - action.showId else open + action.showId))
+            }
+            is ReviewsAction.SelectSeason -> {
+                _state.update { s -> s.copy(tv = s.tv.copy(selectedSeasons = s.tv.selectedSeasons + (action.showId to action.seasonNumber))) }
+                loadSeason(action.showId, action.seasonNumber)
+            }
+            is ReviewsAction.LoadSeason -> loadSeason(action.showId, action.seasonNumber)
+            is ReviewsAction.JustAddedSeen -> _state.update { s ->
+                s.copy(tv = s.tv.copy(justAddedShowIds = s.tv.justAddedShowIds - action.showId))
+            }
             is ReviewsAction.SetReviewedDate -> setReviewedDate(action.workId, action.date)
             is ReviewsAction.DeleteScore -> deleteScore(action.workId)
             is ReviewsAction.RevealScores -> _state.update { it.copy(revealedWorkIds = it.revealedWorkIds + action.workId) }
@@ -259,12 +288,24 @@ class ReviewsViewModel(
 
     private suspend fun fetchReviews(refresh: Boolean = true) {
         when (val result = reviewsRepository.getReviews(clubSlug, refresh)) {
-            is Result.Success -> _state.update { s ->
-                val landed = result.data.mapNotNull { it.work.externalId }.toSet()
-                s.copy(
-                    reviews = AsyncResult.Success(result.data),
-                    pendingWorks = s.pendingWorks.filter { it.externalId !in landed },
-                )
+            is Result.Success -> {
+                _state.update { s ->
+                    val landed = result.data.mapNotNull { it.work.externalId }.toSet()
+                    // A show that was pending opens, glowing, the moment it lands, ready to score.
+                    val landedShows = s.pendingWorks
+                        .filter { it.type == WorkType.TV && it.externalId in landed }
+                        .mapNotNull { it.externalId }
+                    s.copy(
+                        reviews = AsyncResult.Success(result.data),
+                        pendingWorks = s.pendingWorks.filter { it.externalId !in landed },
+                        tv = if (landedShows.isEmpty()) s.tv else s.tv.copy(
+                            openShowIds = s.openShowIds + landedShows,
+                            justAddedShowIds = s.tv.justAddedShowIds + landedShows,
+                        ),
+                    )
+                }
+                promotePreviewDetail()
+                pollLoadingShows()
             }
             is Result.Error -> if (_state.value.reviews is AsyncResult.Success) {
                 emitError(result.error, "refresh reviews") { loadReviews(initial = false) }
@@ -274,7 +315,57 @@ class ReviewsViewModel(
         }
     }
 
+    /**
+     * An episode's details opened as a preview switch to the real work in place once a
+     * score has listed it, so its comments and the rest become available.
+     */
+    private fun promotePreviewDetail() {
+        val key = _state.value.detail?.workId ?: return
+        val address = ReviewTree.previewAddress(key) ?: return
+        val listed = (_state.value.reviews as? AsyncResult.Success)?.data
+            ?.firstOrNull { it.work.type == WorkType.TV && it.work.externalId == address.format() } ?: return
+        savedStateHandle[KEY_DETAIL] = listed.work.id
+        _state.update { it.copy(detail = it.detail?.copy(workId = listed.work.id, details = AsyncResult.Loading)) }
+        loadDetail(listed.work.id)
+    }
+
+    private var loadingShowsPoll: Job? = null
+
+    /**
+     * A show the server has but whose TMDB seasons haven't cached yet has nothing to open;
+     * look again shortly, a few times, so it fills in without a pull to refresh.
+     */
+    private fun pollLoadingShows() {
+        if (_state.value.loadingShows.isEmpty() || loadingShowsPoll?.isActive == true) return
+        loadingShowsPoll = viewModelScope.launch {
+            repeat(LOADING_SHOW_POLLS) {
+                delay(LOADING_SHOW_POLL_MS)
+                val result = reviewsRepository.getReviews(clubSlug, refresh = true)
+                if (result is Result.Success) {
+                    _state.update { it.copy(reviews = AsyncResult.Success(result.data)) }
+                    if (_state.value.loadingShows.isEmpty()) return@launch
+                }
+            }
+        }
+    }
+
+    private fun loadSeason(showId: String, seasonNumber: Int) {
+        val key = TvListState.seasonKey(showId, seasonNumber)
+        val current = _state.value.tv.seasonEpisodes[key]
+        if (current is AsyncResult.Success || current is AsyncResult.Loading) return
+        _state.update { s -> s.copy(tv = s.tv.copy(seasonEpisodes = s.tv.seasonEpisodes + (key to AsyncResult.Loading))) }
+        viewModelScope.launch {
+            val result = tvSeasonRepository.getEpisodes(showId, seasonNumber).toAsyncResult()
+            _state.update { s -> s.copy(tv = s.tv.copy(seasonEpisodes = s.tv.seasonEpisodes + (key to result))) }
+        }
+    }
+
     private fun loadDetail(workId: String) {
+        // An episode nobody has scored has no work yet: nothing to fetch or comment on.
+        if (ReviewTree.previewAddress(workId) != null) {
+            updateDetail(workId) { it.copy(details = AsyncResult.Success(null)) }
+            return
+        }
         viewModelScope.launch {
             val result = workDetailsRepository.getWorkDetails(clubSlug, workId)
             updateDetail(workId) {
@@ -401,6 +492,51 @@ class ReviewsViewModel(
     }
 
     /**
+     * Scores an episode nobody has scored yet, through its show (web `scoreThroughShow`).
+     * It shows as pending on its row until the refetch lists it as a work.
+     */
+    private fun saveEpisodeScore(showWorkId: String, address: TvAddress, score: Double) {
+        val userId = _state.value.currentUserId ?: run {
+            message("Still loading your profile. Try again in a moment.")
+            return
+        }
+        if (!ScoreScale.isValid(score)) {
+            message("Scores go from 0 to 10.")
+            return
+        }
+        val key = address.format()
+        _state.update { s -> s.copy(tv = s.tv.copy(pendingEpisodeScores = s.tv.pendingEpisodeScores + (key to score))) }
+        fun settle() {
+            // A later save on the same episode owns the entry now; leave it be.
+            _state.update { s ->
+                if (s.tv.pendingEpisodeScores[key] != score) s
+                else s.copy(tv = s.tv.copy(pendingEpisodeScores = s.tv.pendingEpisodeScores - key))
+            }
+        }
+        viewModelScope.launch {
+            reviewsRepository.saveEpisodeScore(clubSlug, showWorkId, key, userId, score)
+                .onSuccess { saved ->
+                    if (saved == ScoreSave.QUEUED) {
+                        message("You're offline. Your ${ScoreScale.format(score)} will be saved when you reconnect.")
+                        return@onSuccess
+                    }
+                    message("Score saved: ${ScoreScale.format(score)}")
+                    loadMyScoredWorks()
+                    fetchReviews()
+                    settle()
+                    // Everyone else's scores on it stream in, as after any save.
+                    _state.value.detailReview(ReviewTree.previewKey(address))
+                        ?.takeIf { ReviewTree.previewAddress(it.work.id) == null }
+                        ?.let { startScorePoll(it.work.id) }
+                }
+                .onError { error ->
+                    settle()
+                    emitError(error, "save your score") { saveEpisodeScore(showWorkId, address, score) }
+                }
+        }
+    }
+
+    /**
      * After you score, briefly poll the work's scores so everyone else's (scored
      * around the same time in a synchronized session) stream in without a manual
      * refresh. Mirrors web `startScorePoll`: up to 10 tries 500ms apart, stopping
@@ -498,6 +634,8 @@ class ReviewsViewModel(
 private const val PENDING_WORK_PREFIX = "pending-work:"
 private const val PENDING_EXPIRY_MS = 15_000L
 private const val SCORE_POLL_ATTEMPTS = 10
+private const val LOADING_SHOW_POLLS = 5
+private const val LOADING_SHOW_POLL_MS = 3_000L
 private const val SCORE_POLL_INTERVAL_MS = 500L
 
 private const val KEY_QUERY = "reviews_query"

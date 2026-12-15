@@ -77,6 +77,8 @@ import cobresun.movieclub.app.reviews.domain.ReviewSortState
 import cobresun.movieclub.app.filters.presentation.SearchFilterBar
 import cobresun.movieclub.app.core.presentation.components.tabBarOverlaysContent
 import cobresun.movieclub.app.core.presentation.AppMotion
+import cobresun.movieclub.app.core.domain.config
+import cobresun.movieclub.app.reviews.domain.ReviewTree
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +99,7 @@ fun ReviewsScreen(
                 Text("Reviews", style = MaterialTheme.typography.headlineMedium)
             }
             when (val reviews = state.reviews) {
-                is AsyncResult.Loading -> GridSkeleton(minCellWidth = 150.dp)
+                is AsyncResult.Loading -> if (state.isTv) ShowListSkeleton() else GridSkeleton(minCellWidth = 150.dp)
                 is AsyncResult.Error -> ErrorState(
                     message = reviews.userMessage("load reviews"),
                     onRetry = { onAction(ReviewsAction.Refresh) },
@@ -109,6 +111,22 @@ fun ReviewsScreen(
                         onRefresh = { onAction(ReviewsAction.Refresh) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        if (state.isTv) {
+                            TvReviewsList(state, reviews.data, onAction, onAddClick) {
+                                item(key = "search-sort") { SearchAndSort(state = state, onAction = onAction) }
+                                state.upNext?.let { upNext ->
+                                    item(key = "up-next") {
+                                        UpNextReviewCard(
+                                            item = upNext,
+                                            starting = state.startingUpNext != null,
+                                            onReview = { onAction(ReviewsAction.StartUpNextReview) },
+                                            modifier = Modifier.animateItem().padding(top = 12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            return@PullToRefreshBox
+                        }
                         val visible = state.visibleReviews
                         val gridState = rememberLazyGridState()
                         // Keyed items keep the first visible card anchored when the order
@@ -165,7 +183,7 @@ fun ReviewsScreen(
                                     EmptyState(
                                         icon = Icons.Outlined.RateReview,
                                         title = "No reviews yet",
-                                        message = "Start building your club's ${workType.noun} collection by adding your first review",
+                                        message = "Start building your club's ${state.clubType.config.noun} collection by adding your first review",
                                         actionLabel = "Add review",
                                         onAction = onAddClick,
                                     )
@@ -176,8 +194,7 @@ fun ReviewsScreen(
                                         icon = Icons.Outlined.SearchOff,
                                         title = "No results found",
                                         message = "Try adjusting your search or filters. You can search by " +
-                                            if (workType == WorkType.BOOK) "title, author, subject, or published year"
-                                            else "title, genre, company, director, actor, or release year",
+                                            state.clubType.config.searchableFieldsHint,
                                     )
                                 }
                             }
@@ -225,7 +242,7 @@ fun ReviewsScreen(
     }
 
     state.detail?.let { detail ->
-        state.review(detail.workId)?.let { review ->
+        state.detailReview(detail.workId)?.let { review ->
             ReviewDetailSheet(
                 review = review,
                 detail = detail,
@@ -236,6 +253,8 @@ fun ReviewsScreen(
                 revealed = state.isRevealed(review),
                 canReveal = state.canReveal(review),
                 fact = remember(review, state.reviews, state.currentUserId, state.revealedWorkIds) { state.spotlightFact(review) },
+                shown = state.shownScores(review),
+                isListed = ReviewTree.previewAddress(review.work.id) == null,
                 onAction = onAction,
                 onDismiss = { onAction(ReviewsAction.CloseDetail) },
             )
@@ -253,7 +272,8 @@ private fun SearchAndSort(state: ReviewsState, onAction: (ReviewsAction) -> Unit
             placeholder = "Search reviews",
             horizontalPadding = 0.dp,
         )
-        SortBar(
+        // A TV club's shows sort themselves by latest activity (web has no sort bar there).
+        if (!state.isTv) SortBar(
             sortState = state.sortState,
             members = state.members,
             onSort = { onAction(ReviewsAction.Sort(it)) },

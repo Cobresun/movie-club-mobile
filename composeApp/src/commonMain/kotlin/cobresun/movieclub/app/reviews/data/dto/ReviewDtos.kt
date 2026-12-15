@@ -17,7 +17,7 @@ data class ReviewItemDto(
     val addedBy: String? = null,
     /**
      * The work this is a child of: a TV episode's show (web #542). A child is on the
-     * reviews list only through its parent, so it is not a review row of its own.
+     * reviews list only through its parent; its `createdDate` is its first score's.
      */
     val parentId: String? = null,
     val scores: Map<String, ScoreDto> = emptyMap(),
@@ -31,8 +31,12 @@ data class ScoreDto(
     @SerialName("created_date") val createdDate: String? = null,
 )
 
+/**
+ * With [childExternalId] (a TV address, `"95396:1:4"`) the score is for that episode of
+ * show [workId], which the server creates as a work on its first score (web #542).
+ */
 @Serializable
-data class ScoreCreateDto(val score: Double, val workId: String)
+data class ScoreCreateDto(val score: Double, val workId: String, val childExternalId: String? = null)
 
 @Serializable
 data class ScoreUpdateDto(val score: Double)

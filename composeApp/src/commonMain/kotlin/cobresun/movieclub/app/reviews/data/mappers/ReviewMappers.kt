@@ -31,10 +31,17 @@ fun MemberScoredWorkDto.toScoredWork(timeZone: TimeZone = TimeZone.currentSystem
     return ScoredWork(
         workId = workId,
         type = work.type,
-        title = title,
+        title = work.displayTitle,
         imageUrl = work.imageUrl,
         externalId = externalId,
-        genres = (work.details as? WorkDetails.Movie)?.genres.orEmpty(),
+        genres = when (val d = work.details) {
+            is WorkDetails.Movie -> d.genres
+            is WorkDetails.Tv -> d.genres
+            else -> emptyList()
+        },
+        seriesId = work.tv?.showId,
+        stillUrl = work.stillUrl,
+        isScoredUnit = work.isScoredUnit,
         score = score,
         clubId = clubId,
         clubName = clubName,
@@ -52,6 +59,7 @@ fun ReviewItemDto.toReview(timeZone: TimeZone = TimeZone.currentSystemDefault())
         imageUrl = imageUrl,
         externalId = externalId,
         addedBy = addedBy,
+        parentId = parentId,
         externalData = externalData,
     ).toWork(timeZone)
 

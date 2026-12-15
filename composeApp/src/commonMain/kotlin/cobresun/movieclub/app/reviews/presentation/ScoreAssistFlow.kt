@@ -31,9 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cobresun.movieclub.app.core.domain.WorkType
 import cobresun.movieclub.app.core.platform.HapticFeedback
 import cobresun.movieclub.app.core.presentation.components.Poster
+import cobresun.movieclub.app.core.presentation.components.POSTER_ASPECT
+import cobresun.movieclub.app.core.presentation.components.STILL_ASPECT
 import cobresun.movieclub.app.reviews.domain.ComparisonAnswer
 import cobresun.movieclub.app.reviews.domain.ScoreAssist
 import org.koin.compose.koinInject
@@ -54,7 +55,6 @@ fun ScoreAssistFlow(
 ) {
     val haptics = koinInject<HapticFeedback>()
     var session by remember(input.target) { mutableStateOf(ScoreAssist.start(input.target, input.pool)) }
-    val noun = if (input.target.type == WorkType.BOOK) "book" else "movie"
 
     fun answer(choice: ComparisonAnswer) {
         haptics.performTick()
@@ -74,7 +74,7 @@ fun ScoreAssistFlow(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "Which $noun did you like more?",
+                input.question,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -86,7 +86,7 @@ fun ScoreAssistFlow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.widthIn(max = 340.dp)) {
-            Choice(input.title, input.imageUrl, null, Modifier.weight(1f)) { answer(ComparisonAnswer.MORE) }
+            Choice(input.title, input.imageUrl, input.landscape, null, Modifier.weight(1f)) { answer(ComparisonAnswer.MORE) }
             AnimatedContent(
                 targetState = pivot,
                 transitionSpec = {
@@ -100,7 +100,9 @@ fun ScoreAssistFlow(
                 // The pool spans every club the user belongs to, so a pivot scored
                 // elsewhere says where it came from.
                 val from = p.clubName.takeIf { currentClubSlug != null && p.clubSlug != currentClubSlug && it.isNotBlank() }
-                Choice(p.title, p.imageUrl, from?.let { "from $it" }, Modifier.fillMaxWidth()) { answer(ComparisonAnswer.LESS) }
+                Choice(p.title, p.stillUrl ?: p.imageUrl, p.stillUrl != null, from?.let { "from $it" }, Modifier.fillMaxWidth()) {
+                    answer(ComparisonAnswer.LESS)
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,13 +120,17 @@ fun ScoreAssistFlow(
 }
 
 @Composable
-private fun Choice(title: String, imageUrl: String?, caption: String?, modifier: Modifier, onClick: () -> Unit) {
+private fun Choice(title: String, imageUrl: String?, landscape: Boolean, caption: String?, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "I liked $title more", onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Poster(imageUrl, title, Modifier.fillMaxWidth().aspectRatio(2f / 3f), shape = MaterialTheme.shapes.medium)
+        // An episode's still is landscape; a poster portrait (web `WorkPosterCard` `landscape`).
+        Poster(
+            imageUrl, title, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            aspect = if (landscape) STILL_ASPECT else POSTER_ASPECT,
+        )
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,

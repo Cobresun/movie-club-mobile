@@ -72,4 +72,19 @@ class ScoreAssistTest {
         }
         assertNotNull(s.result)
     }
+
+    @Test
+    fun tvPoolKeepsEpisodesOnlyAndPrefersTheSameSeries() {
+        val episode = { id: String, series: String, genres: List<String> ->
+            ScoredWork(id, WorkType.TV, "T$id", null, "$series:1:$id", genres, 7.0, "c1", "Club", "club", "2025-01-01", seriesId = series)
+        }
+        val show = ScoredWork("show", WorkType.TV, "Show", null, "100", listOf("Drama"), 8.0, "c1", "Club", "club", "2025-01-01", seriesId = "100", isScoredUnit = false)
+        val tvTarget = ScoreAssist.Target("t", WorkType.TV, "100:2:1", listOf("Drama"), seriesId = "100")
+        val pool = ScoreAssist.buildCandidatePool(listOf(show, episode("1", "100", listOf("Drama")), episode("2", "200", listOf("Drama"))), tvTarget)
+        assertEquals(setOf("1", "2"), pool.map { it.workId }.toSet())
+        val same = ScoreAssist.similarity(tvTarget, pool.first { it.workId == "1" })
+        val other = ScoreAssist.similarity(tvTarget, pool.first { it.workId == "2" })
+        assertEquals(1.0, same)
+        assertEquals(0.25, other)
+    }
 }

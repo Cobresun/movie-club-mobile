@@ -65,6 +65,8 @@ import cobresun.movieclub.app.providers.data.TmdbWatchProvidersRepository
 import cobresun.movieclub.app.providers.domain.WatchProvidersRepository
 import cobresun.movieclub.app.providers.presentation.WatchProvidersViewModel
 import cobresun.movieclub.app.reviews.data.ScoreOutbox
+import cobresun.movieclub.app.reviews.data.TmdbTvSeasonRepository
+import cobresun.movieclub.app.reviews.domain.TvSeasonRepository
 import cobresun.movieclub.app.reviews.data.network.KtorReviewsDataSource
 import cobresun.movieclub.app.reviews.data.network.ReviewsDataSource
 import cobresun.movieclub.app.reviews.data.repository.ReviewsRepositoryImpl
@@ -175,6 +177,7 @@ val reviewsModule = module {
         bind<ReviewsRepository>()
         bind<ReviewCommentsRepository>()
     }
+    singleOf(::TmdbTvSeasonRepository) { bind<TvSeasonRepository>() }
     viewModelOf(::ReviewsViewModel)
     viewModel { (clubSlug: String, workId: String) -> SharedReviewViewModel(clubSlug, workId, get()) }
 }

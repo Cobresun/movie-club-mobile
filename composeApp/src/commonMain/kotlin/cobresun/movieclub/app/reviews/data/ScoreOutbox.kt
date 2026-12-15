@@ -17,6 +17,11 @@ data class PendingScore(
     val workId: String,
     val userId: String,
     val score: Double,
+    /**
+     * A TV episode not yet a work: the score goes to it through its show [workId]
+     * (web #542). Null for every other score.
+     */
+    val childExternalId: String? = null,
 )
 
 /**
@@ -38,9 +43,9 @@ class ScoreOutbox(private val store: OfflineStore) {
     }
 
     /** Drops the queued score for this work (a direct save or delete superseded it). */
-    suspend fun remove(clubSlug: String, workId: String) = mutex.withLock {
+    suspend fun remove(clubSlug: String, workId: String, childExternalId: String? = null) = mutex.withLock {
         val all = read()
-        val kept = all.filterNot { it.clubSlug == clubSlug && it.workId == workId }
+        val kept = all.filterNot { it.clubSlug == clubSlug && it.workId == workId && it.childExternalId == childExternalId }
         if (kept.size != all.size) write(kept)
     }
 
@@ -70,7 +75,8 @@ class ScoreOutbox(private val store: OfflineStore) {
     }
 
     private fun PendingScore.sameTarget(other: PendingScore) =
-        clubSlug == other.clubSlug && workId == other.workId && userId == other.userId
+        clubSlug == other.clubSlug && workId == other.workId && userId == other.userId &&
+            childExternalId == other.childExternalId
 
     private companion object {
         const val KEY = "outbox/scores"
@@ -81,7 +87,8 @@ class ScoreOutbox(private val store: OfflineStore) {
 /** [reviews] as the member will see them once [pending] scores are sent. */
 fun applyPendingScores(reviews: List<Review>, pending: List<PendingScore>): List<Review> {
     if (pending.isEmpty()) return reviews
-    val byWork = pending.associateBy { it.workId }
+    // An episode scored through its show has no row to write into yet.
+    val byWork = pending.filter { it.childExternalId == null }.associateBy { it.workId }
     return reviews.map { review ->
         val score = byWork[review.work.id] ?: return@map review
         val existing = review.scoreOf(score.userId)

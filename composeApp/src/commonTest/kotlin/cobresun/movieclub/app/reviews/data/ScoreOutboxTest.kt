@@ -106,4 +106,16 @@ class ScoreOutboxTest {
         assertEquals(5.0, shown[1].average)
         assertEquals(reviews[2], shown[2])
     }
+
+    @Test
+    fun episodeScoresThroughOneShowQueueSeparately() = runTest {
+        val first = PendingScore("c", "show", "me", 7.0, childExternalId = "100:1:1")
+        val second = PendingScore("c", "show", "me", 8.0, childExternalId = "100:1:2")
+        outbox.put(first)
+        outbox.put(second)
+        outbox.put(first.copy(score = 9.0))
+        assertEquals(listOf(second, first.copy(score = 9.0)), outbox.pending())
+        outbox.remove("c", "show", "100:1:2")
+        assertEquals(listOf(first.copy(score = 9.0)), outbox.pending())
+    }
 }

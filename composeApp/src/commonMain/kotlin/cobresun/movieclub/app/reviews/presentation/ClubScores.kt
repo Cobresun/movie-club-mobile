@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.core.presentation.components.SectionLabel
 import cobresun.movieclub.app.member.domain.Member
-import cobresun.movieclub.app.reviews.domain.Review
+import cobresun.movieclub.app.reviews.domain.LevelScores
+import cobresun.movieclub.app.reviews.domain.ReviewTree
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -58,7 +60,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 
 /** One tile in the club-scores grid: a member's score, or the club average (memberId null). */
-private data class ScoreTile(val id: String, val memberId: String?, val name: String, val imageUrl: String?, val value: Double)
+private data class ScoreTile(
+    val id: String,
+    val memberId: String?,
+    val name: String,
+    val imageUrl: String?,
+    val value: Double,
+    /** A TV show score the member didn't set, averaged from their seasons. */
+    val averaged: Boolean = false,
+)
 
 /**
  * Club scores as web's tile grid: members who scored, in club order, then the
@@ -68,7 +78,8 @@ private data class ScoreTile(val id: String, val memberId: String?, val name: St
  */
 @Composable
 internal fun ClubScores(
-    review: Review,
+    /** The work's scores, or for a TV show each member's show score or season average. */
+    scores: LevelScores,
     members: List<Member>,
     currentUserId: String?,
     revealed: Boolean,
@@ -90,9 +101,18 @@ internal fun ClubScores(
         }
         val tiles = buildList {
             members.forEach { m ->
-                review.scores[m.id]?.let { add(ScoreTile("member_${m.id}", m.id, m.name.trim().substringBefore(' ').ifBlank { m.name }, m.imageUrl, it.value)) }
+                scores.scores[m.id]?.let {
+                    val averaged = m.id in scores.averagedMemberIds
+                    add(
+                        ScoreTile(
+                            "member_${m.id}", m.id, m.name.trim().substringBefore(' ').ifBlank { m.name }, m.imageUrl,
+                            if (averaged) ReviewTree.roundToTenth(it.value) else it.value,
+                            averaged,
+                        )
+                    )
+                }
             }
-            review.average?.let { add(ScoreTile("average", null, "Average", null, it)) }
+            scores.average?.let { add(ScoreTile("average", null, "Average", null, it)) }
         }
         if (tiles.isEmpty()) {
             Text(
@@ -209,7 +229,9 @@ private fun ScoreTileView(tile: ScoreTile, index: Int, hidden: Boolean, poppedAt
             HiddenScoreIcon(Modifier.size(20.dp))
         } else {
             Text(
-                ScoreScale.format(tile.value),
+                // "≈" marks a member's average over their episodes rather than a score they set.
+                if (tile.averaged) "≈ ${ScoreScale.format(tile.value)}" else ScoreScale.format(tile.value),
+                fontStyle = if (tile.averaged) FontStyle.Italic else null,
                 style = if (isAverage) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                 fontWeight = if (isAverage) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (isAverage) primary else MaterialTheme.colorScheme.onSurface,

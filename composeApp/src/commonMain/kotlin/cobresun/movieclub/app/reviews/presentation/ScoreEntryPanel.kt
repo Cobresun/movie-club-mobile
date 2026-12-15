@@ -55,6 +55,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.platform.HapticFeedback
+import cobresun.movieclub.app.core.domain.Work
+import cobresun.movieclub.app.core.domain.WorkDetails
+import cobresun.movieclub.app.core.domain.clubType
+import cobresun.movieclub.app.core.domain.config
 import cobresun.movieclub.app.reviews.domain.ScoreAssist
 import cobresun.movieclub.app.reviews.domain.ScoreScale
 import cobresun.movieclub.app.reviews.domain.ScoredWork
@@ -69,7 +73,41 @@ data class ScoreAssistInput(
     val title: String,
     val imageUrl: String?,
     val pool: List<ScoredWork>,
+    /** "Which movie did you like more?", or "Which did you like more?" for a TV show. */
+    val question: String = "Which did you like more?",
+    /** [imageUrl] is a landscape still (an episode), not a poster. */
+    val landscape: Boolean = false,
 )
+
+/**
+ * Score Assist for [work]: candidates are always the club's own unit (an episode, for
+ * TV), so a target at another level (a show) is compared without naming either; an
+ * episode shows its own still, since every episode of a show shares its poster (#610).
+ */
+internal fun scoreAssistInput(work: Work, scoredWorks: List<ScoredWork>): ScoreAssistInput {
+    val tv = work.details as? WorkDetails.Tv
+    val target = ScoreAssist.Target(
+        workId = work.id,
+        type = work.type,
+        externalId = work.externalId,
+        genres = when (val d = work.details) {
+            is WorkDetails.Movie -> d.genres
+            is WorkDetails.Tv -> d.genres
+            else -> emptyList()
+        },
+        seriesId = tv?.showId,
+    )
+    val unit = work.type.clubType.config.noun
+    val still = work.stillUrl
+    return ScoreAssistInput(
+        target = target,
+        title = work.displayTitle,
+        imageUrl = still ?: work.imageUrl,
+        pool = ScoreAssist.buildCandidatePool(scoredWorks, target),
+        question = if (work.noun == unit) "Which $unit did you like more?" else "Which did you like more?",
+        landscape = still != null,
+    )
+}
 
 private enum class ScoreEntryMode { ENTRY, ASSIST }
 
@@ -83,7 +121,7 @@ private enum class ScoreEntryMode { ENTRY, ASSIST }
 @Composable
 fun ScoreEntrySheet(
     workId: String,
-    /** "movie" or "book". */
+    /** What the work is called: "movie", "book", "show" or "episode". */
     noun: String,
     existing: Double?,
     assist: ScoreAssistInput?,

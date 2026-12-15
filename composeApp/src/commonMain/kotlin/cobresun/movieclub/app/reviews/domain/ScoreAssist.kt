@@ -22,6 +22,12 @@ data class ScoredWork(
     val clubSlug: String,
     /** ISO-8601; sorts lexicographically. */
     val scoredDate: String,
+    /** A TV episode's show id: two episodes of one series compare best (web #542). */
+    val seriesId: String? = null,
+    /** An episode's own still; every episode of a show shares its poster (web #610). */
+    val stillUrl: String? = null,
+    /** False for a TV show scored on its own, which is never compared against episodes. */
+    val isScoredUnit: Boolean = true,
 )
 
 /** The user's verdict on the current comparison, relative to the work being scored. */
@@ -30,7 +36,7 @@ enum class ComparisonAnswer { MORE, LESS, SAME, SKIP }
 /**
  * Score Assist: converges on a 0–10 suggestion for a target work by asking the user to
  * compare it with works they've already scored, binary-searching their own scale.
- * Port of web `scoreAssistLogic.ts`; similarity uses genre overlap only.
+ * Port of web `scoreAssistLogic.ts`; similarity uses genre overlap, and the series for TV.
  */
 object ScoreAssist {
     /** The entry point stays hidden until the user has this many comparable scored works. */
@@ -40,7 +46,14 @@ object ScoreAssist {
     private const val POSITION_WEIGHT = 0.3
     private const val RANK_TIEBREAK_WEIGHT = 0.01
 
-    data class Target(val workId: String, val type: WorkType, val externalId: String?, val genres: List<String>)
+    data class Target(
+        val workId: String,
+        val type: WorkType,
+        val externalId: String?,
+        val genres: List<String>,
+        /** A TV work's show id, so episodes of the same series are compared first. */
+        val seriesId: String? = null,
+    )
 
     data class Result(val suggestedScore: Double, val kind: Kind) {
         enum class Kind { CONVERGED, MATCHED, ABOVE_ALL, BELOW_ALL }
@@ -62,14 +75,16 @@ object ScoreAssist {
 
     /**
      * Same-type works the user scored, excluding the target, deduplicated across clubs by
-     * external id (most recent score wins), sorted ascending by score.
+     * external id (most recent score wins), sorted ascending by score. Only the units a club
+     * of that type counts: a TV show scored on its own is never compared as an episode.
      */
     fun buildCandidatePool(scores: List<ScoredWork>, target: Target): List<ScoredWork> {
         val seen = mutableSetOf<String>()
         target.externalId?.let { seen += "${target.type}:$it" }
         val pool = mutableListOf<ScoredWork>()
         for (scored in scores.sortedByDescending { it.scoredDate }) {
-            if (scored.type != target.type || scored.workId == target.workId || !scored.score.isFinite()) continue
+            if (scored.type != target.type || !scored.isScoredUnit) continue
+            if (scored.workId == target.workId || !scored.score.isFinite()) continue
             val key = scored.externalId?.let { "${scored.type}:$it" }
             if (key != null && !seen.add(key)) continue
             pool += scored
@@ -119,12 +134,26 @@ object ScoreAssist {
         aboveLo && belowHi
     }
 
-    private fun similarity(a: List<String>, b: List<String>): Double {
+    private fun genreOverlap(a: List<String>, b: List<String>): Double {
         if (a.isEmpty() || b.isEmpty()) return 0.0
         val sa = a.toSet()
         val sb = b.toSet()
         return (sa intersect sb).size.toDouble() / (sa union sb).size
     }
+
+    /**
+     * Genre overlap; for TV, the show the member is watching is the yardstick, so a
+     * shared series outweighs it (web `TV_FIELD_WEIGHTS`: series 6 to genre 2).
+     */
+    internal fun similarity(target: Target, candidate: ScoredWork): Double {
+        val genres = genreOverlap(target.genres, candidate.genres)
+        if (target.seriesId == null) return genres
+        val sameSeries = if (target.seriesId == candidate.seriesId) 1.0 else 0.0
+        return (SERIES_WEIGHT * sameSeries + GENRE_WEIGHT * genres) / (SERIES_WEIGHT + GENRE_WEIGHT)
+    }
+
+    private const val SERIES_WEIGHT = 6.0
+    private const val GENRE_WEIGHT = 2.0
 
     /** Rank-middle third of the eligible works, scored by similarity plus a bounded positional nudge. */
     private fun selectPivot(s: Session): ScoredWork? {
@@ -146,7 +175,7 @@ object ScoreAssist {
             val c = eligible[i]
             val proximity = if (maxScoreDistance == 0.0) 1.0 else 1 - abs(c.score - midpoint) / maxScoreDistance
             val centrality = if (maxRankDistance == 0.0) 1.0 else 1 - abs(i - windowMiddle) / maxRankDistance
-            val combined = similarity(s.target.genres, c.genres) + POSITION_WEIGHT * (proximity + RANK_TIEBREAK_WEIGHT * centrality)
+            val combined = similarity(s.target, c) + POSITION_WEIGHT * (proximity + RANK_TIEBREAK_WEIGHT * centrality)
             if (combined > bestScore) {
                 best = c
                 bestScore = combined

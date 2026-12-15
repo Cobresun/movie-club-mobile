@@ -80,6 +80,10 @@ import cobresun.movieclub.app.reviews.domain.ScoreAssist
 import cobresun.movieclub.app.reviews.domain.ScoredWork
 import cobresun.movieclub.app.core.presentation.AppMotion
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.withFullDetails
+import cobresun.movieclub.app.core.domain.TvAddress
+import cobresun.movieclub.app.core.domain.watchProvidersPath
+import cobresun.movieclub.app.reviews.domain.LevelScores
 import kotlin.time.Instant
 
 /** Everything about one reviewed work: scores, your score, cast, comments. */
@@ -98,6 +102,14 @@ fun ReviewDetailSheet(
     canReveal: Boolean,
     /** Spotlight fact; the caller passes null until the club's scores are revealed. */
     fact: ReviewFact?,
+    /** What the scores section lists: a TV show's rolled up from its episodes, else the work's own. */
+    shown: LevelScores = LevelScores(review.scores, review.average),
+    /**
+     * False for a TV episode nobody has scored: it isn't a work yet, so the sheet previews
+     * it, a score saves through its show, and everything addressed by a work id (date,
+     * comments, questions, share, delete) waits until it is listed.
+     */
+    isListed: Boolean = true,
     onAction: (ReviewsAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -108,9 +120,20 @@ fun ReviewDetailSheet(
     var scoring by remember(review.work.id) { mutableStateOf(false) }
     var poppedAt by remember(review.work.id) { mutableIntStateOf(0) }
     val fullDetails = (detail.details as? AsyncResult.Success)?.data
-    val work = if (fullDetails != null) review.work.copy(details = fullDetails) else review.work
+    val work = review.work.withFullDetails(fullDetails)
     val myScore = review.scoreOf(currentUserId)
-    val noun = if (work.type == WorkType.BOOK) "book" else "movie"
+    // "Rate this show" / "Rate this episode" (web `workNoun`, #665).
+    val noun = work.noun
+    // Shared once the reader has a score here: their own, or for a show their episode average.
+    val canShare = isListed && shown.hasScoreFrom(currentUserId)
+    val saveScore: (Double) -> Unit = { score ->
+        val address = TvAddress.parse(work.externalId)
+        if (!isListed && address != null && work.parentId != null) {
+            onAction(ReviewsAction.SaveEpisodeScore(work.parentId, address, score))
+        } else {
+            onAction(ReviewsAction.SaveScore(work.id, score))
+        }
+    }
     AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -131,8 +154,17 @@ fun ReviewDetailSheet(
             var tmdbTapped by remember(work.id) { mutableStateOf(false) }
             // Like web, the hero carries the meta line; the TMDB rating lives under Details.
             WorkHero(work, facts = work.reviewMetaLine()) {
-                work.addedDate?.let { date ->
-                    ReviewedDate(date) { onAction(ReviewsAction.SetReviewedDate(work.id, it)) }
+                work.addedDate?.takeIf { isListed }?.let { date ->
+                    // An episode's date is its first score's; it's on the list only through its show.
+                    if (work.parentId != null) {
+                        Text(
+                            "Reviewed ${date.formatShort()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    } else {
+                        ReviewedDate(date) { onAction(ReviewsAction.SetReviewedDate(work.id, it)) }
+                    }
                 }
             }
 
@@ -141,7 +173,7 @@ fun ReviewDetailSheet(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 ClubScores(
-                    review = review,
+                    scores = shown,
                     members = members,
                     currentUserId = currentUserId,
                     revealed = revealed,
@@ -168,10 +200,10 @@ fun ReviewDetailSheet(
 
             work.overview()?.let { SynopsisSection(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) }
 
-            val cast = (work.details as? WorkDetails.Movie)?.cast.orEmpty()
+            val cast = work.castMembers()
             if (cast.isNotEmpty()) {
                 CastSection(cast, Modifier.padding(bottom = 20.dp))
-            } else if (detail.details is AsyncResult.Loading && work.type == WorkType.MOVIE) {
+            } else if (detail.details is AsyncResult.Loading && work.type != WorkType.BOOK) {
                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     repeat(4) { ShimmerBox(Modifier.size(64.dp), MaterialTheme.shapes.extraLarge) }
                 }
@@ -184,15 +216,14 @@ fun ReviewDetailSheet(
                 onRevealTmdb = { tmdbTapped = true },
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
-                if (work.type == WorkType.MOVIE) {
-                    work.externalId?.let { WatchProvidersSection(it) }
-                }
+                watchProvidersPath(work.type, work.externalId)?.let { WatchProvidersSection(it) }
             }
 
             Column(
                 Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                if (isListed) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 CommentsSection(
@@ -217,6 +248,7 @@ fun ReviewDetailSheet(
                     Spacer(Modifier.width(6.dp))
                     Text("Delete review")
                 }
+                }
             }
         }
         // While typing a comment the keyboard needs the room; the footer returns after.
@@ -224,6 +256,7 @@ fun ReviewDetailSheet(
             ScoreFooter(
                 noun = noun,
                 hasScore = myScore != null,
+                canShare = canShare,
                 onRate = { scoring = true },
                 onShare = { onAction(ReviewsAction.Share(work)) },
             )
@@ -239,17 +272,11 @@ fun ReviewDetailSheet(
             noun = noun,
             existing = myScore?.value,
             assist = remember(work.id, scoredWorks) {
-                val target = ScoreAssist.Target(
-                    workId = work.id,
-                    type = work.type,
-                    externalId = work.externalId,
-                    genres = (work.details as? WorkDetails.Movie)?.genres.orEmpty(),
-                )
-                ScoreAssistInput(target, work.title, work.imageUrl, ScoreAssist.buildCandidatePool(scoredWorks, target))
+                scoreAssistInput(work, scoredWorks)
             },
             currentClubSlug = clubSlug,
             onSave = {
-                onAction(ReviewsAction.SaveScore(work.id, it))
+                saveScore(it)
                 poppedAt++
             },
             onRemove = { onAction(ReviewsAction.DeleteScore(work.id)) },
@@ -322,7 +349,7 @@ private fun ReviewedDate(date: LocalDate, onChange: (LocalDate) -> Unit) {
  * primary button beside it.
  */
 @Composable
-private fun ScoreFooter(noun: String, hasScore: Boolean, onRate: () -> Unit, onShare: () -> Unit) {
+private fun ScoreFooter(noun: String, hasScore: Boolean, canShare: Boolean, onRate: () -> Unit, onShare: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Row(
@@ -335,7 +362,7 @@ private fun ScoreFooter(noun: String, hasScore: Boolean, onRate: () -> Unit, onS
             Button(
                 onClick = onRate,
                 shape = MaterialTheme.shapes.medium,
-                colors = if (hasScore) {
+                colors = if (canShare) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -347,7 +374,7 @@ private fun ScoreFooter(noun: String, hasScore: Boolean, onRate: () -> Unit, onS
                 Spacer(Modifier.width(8.dp))
                 Text(if (hasScore) "Edit score" else "Rate this $noun", fontWeight = FontWeight.Bold)
             }
-            AnimatedVisibility(visible = hasScore, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+            AnimatedVisibility(visible = canShare, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
                 Button(onClick = onShare, shape = MaterialTheme.shapes.medium, modifier = Modifier.height(52.dp)) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))

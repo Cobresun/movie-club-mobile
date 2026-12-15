@@ -25,6 +25,16 @@ import cobresun.movieclub.app.reviews.domain.ReviewSortState
 import cobresun.movieclub.app.reviews.domain.ScoreReveal
 import cobresun.movieclub.app.reviews.domain.sortReviews
 import cobresun.movieclub.app.core.presentation.DerivedMemo
+import cobresun.movieclub.app.core.domain.TvAddress
+import cobresun.movieclub.app.core.domain.TvLevel
+import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.reviews.domain.EpisodeCard
+import cobresun.movieclub.app.reviews.domain.LevelScores
+import cobresun.movieclub.app.reviews.domain.MemberScore
+import cobresun.movieclub.app.reviews.domain.ReviewTree
+import cobresun.movieclub.app.reviews.domain.SeasonNode
+import cobresun.movieclub.app.reviews.domain.ShowNode
+import cobresun.movieclub.app.reviews.domain.TvEpisode
 
 /* What the Reviews tab shows (ReviewsState), what it can do (ReviewsAction) and its one-off events. */
 
@@ -58,6 +68,8 @@ data class ReviewsState(
     val startingUpNext: ListedWork? = null,
     /** Works on their way onto the reviews list: shown as pending cards until the refetch lands. */
     val pendingWorks: List<Work> = emptyList(),
+    /** A TV club's show list: what's open, picked and loading (web `ShowListView`). */
+    val tv: TvListState = TvListState(),
     /** Derived values, kept across copies; see [DerivedMemo]. */
     private val memo: DerivedMemo = DerivedMemo(),
 ) {
@@ -72,9 +84,104 @@ data class ReviewsState(
             item.takeUnless { it.work.id in reviewed }
         }
 
-    fun isRevealed(review: Review): Boolean = ScoreReveal.isRevealed(review, currentUserId, revealedWorkIds)
+    /**
+     * Whether [review]'s club scores show. A TV show reveals on the same terms as its
+     * card: a score of the reader's anywhere in it, not only one set on the show.
+     */
+    fun isRevealed(review: Review): Boolean {
+        val show = showOf(review) ?: return ScoreReveal.isRevealed(review, currentUserId, revealedWorkIds)
+        return show.rollup.hasScoreFrom(currentUserId) || review.work.id in revealedWorkIds
+    }
 
-    fun canReveal(review: Review): Boolean = ScoreReveal.canReveal(review, currentUserId, revealedWorkIds)
+    fun canReveal(review: Review): Boolean {
+        val show = showOf(review) ?: return ScoreReveal.canReveal(review, currentUserId, revealedWorkIds)
+        return !isRevealed(review) &&
+            (show.rollup.average != null || show.rollup.scores.keys.any { ScoreReveal.isOthersScore(it, currentUserId) })
+    }
+
+    /** The scores a work's details list: a TV show's rolled up from its episodes, else its own. */
+    fun shownScores(review: Review): LevelScores =
+        showOf(review)?.rollup ?: LevelScores(review.scores, review.average)
+
+    // --- TV (web `ShowListView`, #542) ------------------------------------------------
+
+    val isTv: Boolean get() = clubType == ClubType.TV
+
+    /** Every show with its seasons and episodes, built from all the reviews. */
+    val allShows: List<ShowNode>
+        get() = memo.get("all-shows", reviews) { ReviewTree.buildShows((reviews as? AsyncResult.Success)?.data.orEmpty()) }
+
+    /** The reviews the TV layout draws: every work of each show the search and filters touch. */
+    private val shownTvReviews: List<Review>
+        get() = filters.let { f ->
+            memo.get("tv-shown", reviews, f) { ReviewTree.wholeShows((reviews as? AsyncResult.Success)?.data.orEmpty(), f.filtered) }
+        }
+
+    val visibleShows: List<ShowNode>
+        get() = shownTvReviews.let { shown -> memo.get("visible-shows", shown) { ReviewTree.buildShows(shown) } }
+
+    /** Shows the server has but whose seasons haven't cached yet ("Getting seasons and episodes…"). */
+    val loadingShows: List<Review>
+        get() = shownTvReviews.let { shown -> memo.get("loading-shows", shown) { shown.filter(ReviewTree::isPendingShow) } }
+
+    /** Open shows: the reader's picks, or on a first visit the one the club scored last. */
+    val openShowIds: Set<String>
+        get() = tv.openShowIds ?: memo.get("default-open", allShows) {
+            setOfNotNull((ReviewTree.lastScoredShow(allShows) ?: allShows.firstOrNull())?.showId)
+        }
+
+    fun selectedSeason(show: ShowNode): SeasonNode? =
+        show.season(tv.selectedSeasons[show.showId] ?: ReviewTree.currentSeasonNumber(show))
+
+    fun showOf(review: Review): ShowNode? =
+        if (review.work.type != WorkType.TV || review.work.tv?.level != TvLevel.SHOW) null
+        else allShows.firstOrNull { it.workId == review.work.id }
+
+    fun isSeasonRevealed(show: ShowNode, season: SeasonNode): Boolean =
+        season.scores.hasScoreFrom(currentUserId) ||
+            ReviewTree.seasonRevealKey(show.showId, season.seasonNumber) in revealedWorkIds
+
+    fun canRevealSeason(show: ShowNode, season: SeasonNode): Boolean =
+        !isSeasonRevealed(show, season) && season.scores.scores.keys.any { ScoreReveal.isOthersScore(it, currentUserId) }
+
+    /** A season's episode rows: TMDB's listing merged with the club's scores and in-flight saves. */
+    fun episodeRows(show: ShowNode, season: SeasonNode): List<EpisodeRow> {
+        val listing = tv.seasonEpisodes[TvListState.seasonKey(show.showId, season.seasonNumber)]
+        val episodes = (listing as? AsyncResult.Success)?.data
+        return memo.get("episodes-${show.showId}-${season.seasonNumber}", show, season, episodes, tv.pendingEpisodeScores, revealedWorkIds, currentUserId, tv.today) {
+            ReviewTree.buildEpisodeCards(season.seasonNumber, episodes, season.episodes, tv.today).map { card ->
+                val listed = card.node?.review
+                val address = TvAddress(show.showId, season.seasonNumber, card.episodeNumber)
+                val pending = tv.pendingEpisodeScores[address.format()]
+                val review = listed ?: ReviewTree.episodePreview(show, season.seasonNumber, card).let { preview ->
+                    val me = currentUserId
+                    if (pending != null && me != null) preview.withScore(me, MemberScore(MemberScore.PENDING_ID, me, pending)) else preview
+                }
+                val ownScore = review.scoreOf(currentUserId) != null
+                EpisodeRow(
+                    card = card,
+                    review = review,
+                    isListed = listed != null,
+                    revealed = ownScore || (listed != null && listed.work.id in revealedWorkIds),
+                    canScore = card.aired && currentUserId != null && !ownScore,
+                    saving = pending != null && listed == null,
+                )
+            }
+        }
+    }
+
+    /**
+     * The review a details sheet opened under [key] shows: the work, or for an episode
+     * nobody has scored yet, a preview of it (scored through its show until it's listed).
+     */
+    fun detailReview(key: String): Review? {
+        val address = ReviewTree.previewAddress(key) ?: return review(key)
+        val reviews = (reviews as? AsyncResult.Success)?.data.orEmpty()
+        reviews.firstOrNull { it.work.externalId == address.format() && it.work.type == WorkType.TV }?.let { return it }
+        val show = allShows.firstOrNull { it.showId == address.showId } ?: return null
+        val season = show.seasons.firstOrNull { it.seasonNumber == address.seasonNumber } ?: return null
+        return episodeRows(show, season).firstOrNull { it.card.episodeNumber == address.episodeNumber }?.review
+    }
 
     /** Filter bar state for the reviews: offered filters, facets, chips and the matches. */
     val filters: FilterResults<Review>
@@ -118,6 +225,43 @@ data class ReviewsState(
 
     fun review(workId: String): Review? = (reviews as? AsyncResult.Success)?.data?.firstOrNull { it.work.id == workId }
 }
+
+/** A TV club's show list state (web `ShowListView` / `ShowRow` / `SeasonSection`). */
+data class TvListState(
+    /** Shows the reader opened or closed; null until they touch one (see `ReviewsState.openShowIds`). */
+    val openShowIds: Set<String>? = null,
+    /** The season each show has picked, by show id. */
+    val selectedSeasons: Map<String, Int> = emptyMap(),
+    /** TMDB season listings by [seasonKey], fetched as seasons open. */
+    val seasonEpisodes: Map<String, AsyncResult<List<TvEpisode>>> = emptyMap(),
+    /**
+     * Scores saving on episodes that aren't works yet, by TV address: there's no row for
+     * the usual optimistic update to write into until the refetch lists them.
+     */
+    val pendingEpisodeScores: Map<String, Double> = emptyMap(),
+    /** Shows that just landed after an add: they open and glow once. */
+    val justAddedShowIds: Set<String> = emptySet(),
+    /** Today as an ISO day ("2026-12-15"), which says what has aired. */
+    val today: String = "",
+) {
+    companion object {
+        fun seasonKey(showId: String, seasonNumber: Int) = "$showId:$seasonNumber"
+    }
+}
+
+/** One episode in a season's list, ready to draw (web `SeasonSection` card views). */
+data class EpisodeRow(
+    val card: EpisodeCard,
+    /** The episode's work, or a preview of the one a first score creates. */
+    val review: Review,
+    val isListed: Boolean,
+    /** Everyone's scores show: the reader scored it, or revealed it. */
+    val revealed: Boolean,
+    /** The reader can score it from the row: aired, and not scored yet. */
+    val canScore: Boolean,
+    /** A score through the show is on its way. */
+    val saving: Boolean,
+)
 
 data class ReviewDetailState(
     val workId: String,
@@ -165,6 +309,14 @@ sealed interface ReviewsAction {
     data class OpenDetail(val workId: String) : ReviewsAction
     data object CloseDetail : ReviewsAction
     data class SaveScore(val workId: String, val score: Double) : ReviewsAction
+    /** Scores a TV episode that isn't a work yet, through its show (web `scoreThroughShow`). */
+    data class SaveEpisodeScore(val showWorkId: String, val address: TvAddress, val score: Double) : ReviewsAction
+    data class ToggleShow(val showId: String) : ReviewsAction
+    data class SelectSeason(val showId: String, val seasonNumber: Int) : ReviewsAction
+    /** A season's episode listing is needed (its tab opened). */
+    data class LoadSeason(val showId: String, val seasonNumber: Int) : ReviewsAction
+    /** A just-added show's glow has played. */
+    data class JustAddedSeen(val showId: String) : ReviewsAction
     data class SetReviewedDate(val workId: String, val date: LocalDate) : ReviewsAction
     data class DeleteScore(val workId: String) : ReviewsAction
     data class RevealScores(val workId: String) : ReviewsAction

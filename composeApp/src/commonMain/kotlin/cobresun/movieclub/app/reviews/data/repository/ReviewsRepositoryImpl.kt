@@ -81,8 +81,8 @@ class ReviewsRepositoryImpl(
 
     private suspend fun List<ReviewItemDto>.toReviews(): List<Review> = withContext(Dispatchers.Default) {
         val zone = TimeZone.currentSystemDefault()
-        // TV episodes (children) belong to their show's row; this app has no TV views yet.
-        filter { it.parentId == null }.map { it.toReview(zone) }.sortedByDescending { it.work.addedAt }
+        // TV episodes (children) stay in: the TV layout hangs them under their shows.
+        map { it.toReview(zone) }.sortedByDescending { it.work.addedAt }
     }
 
     override suspend fun addReview(clubSlug: String, work: NewWork): Result<Unit, DataError.Remote> =
@@ -141,6 +141,30 @@ class ReviewsRepositoryImpl(
         }
     }
 
+    override suspend fun saveEpisodeScore(
+        clubSlug: String,
+        showWorkId: String,
+        episodeAddress: String,
+        userId: String,
+        score: Double,
+    ): Result<ScoreSave, DataError.Remote> {
+        val clamped = ScoreScale.clamp(score)
+        val result = dataSource.createScore(clubSlug, ScoreCreateDto(clamped, showWorkId, episodeAddress))
+        return when {
+            result is Result.Success -> {
+                outbox.remove(clubSlug, showWorkId, episodeAddress)
+                caches.reviews.invalidate(clubSlug)
+                Result.Success(ScoreSave.SAVED)
+            }
+            result is Result.Error &&
+                (result.error == DataError.Remote.NO_INTERNET || result.error == DataError.Remote.REQUEST_TIMEOUT) -> {
+                outbox.put(PendingScore(clubSlug, showWorkId, userId, clamped, childExternalId = episodeAddress))
+                Result.Success(ScoreSave.QUEUED)
+            }
+            else -> result.map { ScoreSave.SAVED }
+        }
+    }
+
     /**
      * Sends the scores queued offline (on reconnect and launch). Each checks the member's
      * current score first, so a score that already landed isn't created twice.
@@ -148,6 +172,11 @@ class ReviewsRepositoryImpl(
      */
     suspend fun sendQueuedScores(): Boolean {
         val sent = outbox.sendAll { pending ->
+            // Scoring an episode through its show is a set (the server upserts), so it is
+            // safe to send again whether or not an earlier send landed.
+            pending.childExternalId?.let { address ->
+                return@sendAll dataSource.createScore(pending.clubSlug, ScoreCreateDto(pending.score, pending.workId, address))
+            }
             dataSource.getWorkScores(pending.clubSlug, pending.workId).flatMap { scores ->
                 val mine = scores[pending.userId]
                 when {
