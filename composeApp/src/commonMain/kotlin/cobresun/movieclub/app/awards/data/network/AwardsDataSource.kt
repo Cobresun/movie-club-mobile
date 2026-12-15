@@ -18,7 +18,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
-import io.ktor.http.encodeURLPathPart
 
 /**
  * `/api/club/:clubSlug/awards`. The server resolves the club from the slug
@@ -73,8 +72,10 @@ class KtorAwardsDataSource(
     ): Result<Unit, DataError.Remote> =
         safeCall { httpClient.put("${year(clubSlug, year)}/category") { setBody(body) } }
 
+    // The title is free text, so it travels in the query string (web #679): the server
+    // routes on the decoded path, where a space, "/" or "(" no longer matches a segment.
     override suspend fun deleteCategory(clubSlug: String, year: Int, title: String): Result<Unit, DataError.Remote> =
-        safeCall { httpClient.delete("${year(clubSlug, year)}/category/${title.encodeURLPathPart()}") }
+        safeCall { httpClient.delete("${year(clubSlug, year)}/category") { parameter("awardTitle", title) } }
 
     override suspend fun addNomination(clubSlug: String, year: Int, body: NominationBodyDto): Result<Unit, DataError.Remote> =
         safeCall { httpClient.post("${year(clubSlug, year)}/nomination") { setBody(body) } }
