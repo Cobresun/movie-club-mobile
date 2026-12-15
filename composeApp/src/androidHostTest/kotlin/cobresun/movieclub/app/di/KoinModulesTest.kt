@@ -3,6 +3,8 @@ package cobresun.movieclub.app.di
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import cobresun.movieclub.app.club.presentation.ClubTab
+import cobresun.movieclub.app.dailygame.domain.DailyGameMode
+import kotlinx.datetime.LocalDate
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -21,6 +23,7 @@ class KoinModulesTest {
             extraTypes = listOf(
                 Context::class, SavedStateHandle::class, Path::class,
                 String::class, Int::class, ClubTab::class,
+                DailyGameMode::class, LocalDate::class, Boolean::class, Function0::class,
             ),
         )
     }

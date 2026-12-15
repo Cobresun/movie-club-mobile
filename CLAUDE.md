@@ -47,7 +47,7 @@ Feature packages (`auth`, `club`, `reviews`, `lists`, ...) each have `domain/`, 
 
 - Dark scheme by default (matches the web app); a light scheme is user-selectable in Profile → Appearance (`AppearanceSettings`)
 - Use `MaterialTheme.colorScheme.*` roles only, with no `Color.White` or `Color(0x...)` in composables. New colors go in `theme/Color.kt` and into both `MovieClubDarkColorScheme` and `MovieClubLightColorScheme`, keeping 4.5:1 text contrast in light
-- Fixed-color exceptions: `WrappedColors` (shared story cards) and `chartSeriesColor`
+- Fixed-color exceptions: `WrappedColors` (shared story cards), `chartSeriesColor` and `ReelatedColors` (the daily game's hot/warm/cold)
 - iOS appearance is set on the window (`SystemChromeAppearance`); native views (tab bar, sheets) inherit it, so don't force a style on them. "Match system" must clear the override, because iOS `isSystemInDarkTheme()` reads the window's traits
 
 ## Navigation (Navigation 3)
@@ -63,7 +63,7 @@ Feature packages (`auth`, `club`, `reviews`, `lists`, ...) each have `domain/`, 
 - Bottom tabs use `PlatformTabBar`. On iOS it's a native `UITabBar` in `UIKitView(placedAsOverlay = true)` (for Liquid Glass), which draws above all Compose content: it hides while `LocalNativeChromeVisible` is false. Compose dialogs are a separate layer and cover it fine
 - Content scrolls under the iOS tab bar: tab screens add `LocalTabBarInset` to list `contentPadding` and FAB offsets (0.dp on Android)
 - Bottom sheets: always `AppBottomSheet` + `rememberAppSheetState()`. On iOS each one is a real `UISheetPresentationController` hosting its own `ComposeUIViewController`, sized to the content's measured height, composed with the opener's locals. UIKit ignores touches while a sheet animates in or out
-- Deep links (`app/DeepLinks.kt`): `/join-club/<token>`, `/club/<slug>[/<section>]`, `/share/club/<slug>/review/<workId>` and `movieclub://` equivalents. `ClubNavHost` consumes invites, `ClubScreenRoot` consumes club links. Verified App Links / universal links would need `assetlinks.json` and `apple-app-site-association` on the web host
+- Deep links (`app/DeepLinks.kt`): `/join-club/<token>`, `/club/<slug>[/<section>]`, `/share/club/<slug>/review/<workId>`, Reelated's `/reelated[/tv][/<date>|/archive]` and `/play[/<type>]`, and `movieclub://` equivalents. `ClubNavHost` consumes invites and Reelated links (signed out, `App.kt` does), `ClubScreenRoot` consumes club links. Verified App Links / universal links would need `assetlinks.json` and `apple-app-site-association` on the web host
 - Material 3 Expressive APIs (`MotionScheme.expressive()`, etc.) are internal in CMP material3 1.9.0; don't use them yet
 
 Open work is tracked in GitHub issues (`gh issue list`).

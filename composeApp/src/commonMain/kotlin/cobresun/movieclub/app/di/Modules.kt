@@ -35,6 +35,15 @@ import cobresun.movieclub.app.core.domain.LastClubStore
 import cobresun.movieclub.app.core.domain.WorkDetailsRepository
 import cobresun.movieclub.app.core.presentation.AppearanceViewModel
 import cobresun.movieclub.app.core.presentation.ConnectivityViewModel
+import cobresun.movieclub.app.dailygame.data.network.DailyGameDataSource
+import cobresun.movieclub.app.dailygame.data.network.KtorDailyGameDataSource
+import cobresun.movieclub.app.dailygame.data.repository.DailyGameRepositoryImpl
+import cobresun.movieclub.app.dailygame.data.repository.DailyGameStoreImpl
+import cobresun.movieclub.app.dailygame.domain.DailyGameMode
+import cobresun.movieclub.app.dailygame.domain.DailyGameRepository
+import cobresun.movieclub.app.dailygame.domain.DailyGameStore
+import cobresun.movieclub.app.dailygame.presentation.DailyGameViewModel
+import kotlinx.datetime.LocalDate
 import cobresun.movieclub.app.lists.data.CollapsedListsStoreImpl
 import cobresun.movieclub.app.lists.data.network.KtorListsDataSource
 import cobresun.movieclub.app.lists.data.network.ListsDataSource
@@ -201,6 +210,16 @@ val statsModule = module {
     viewModel { (clubSlug: String, year: Int) -> WrappedViewModel(clubSlug, year, get(), get(), get(), get()) }
 }
 
+/** Reelated, the daily game: public puzzles, this device's progress, a signed-in player's history. */
+val dailyGameModule = module {
+    singleOf(::KtorDailyGameDataSource) { bind<DailyGameDataSource>() }
+    singleOf(::DailyGameRepositoryImpl) { bind<DailyGameRepository>() }
+    singleOf(::DailyGameStoreImpl) { bind<DailyGameStore>() }
+    viewModel { (mode: DailyGameMode, date: LocalDate?, signedIn: Boolean) ->
+        DailyGameViewModel(mode, date, signedIn, get(), get())
+    }
+}
+
 /** Every shared feature module; [initKoin] adds [platformModule] alongside. */
 val appModule = module {
     includes(
@@ -213,5 +232,6 @@ val appModule = module {
         awardsModule,
         searchModule,
         statsModule,
+        dailyGameModule,
     )
 }

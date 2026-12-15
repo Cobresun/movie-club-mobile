@@ -197,3 +197,17 @@ object WrappedColors {
     val Amber = listOf(Color(0xFFF59E0B), Color(0xFFC2410C), Slate900)    // amber-500, orange-700
     val Sky = listOf(Color(0xFF0EA5E9), Color(0xFF3730A3), Slate900)      // sky-500, indigo-800
 }
+
+/**
+ * Reelated's temperatures (web green/yellow/red): a guess's closeness bar, drawn
+ * translucent behind its text, and the "Closest yet" chip. Fixed hues like
+ * [chartSeriesColor]; the chip text has a light-scheme shade for contrast.
+ */
+object ReelatedColors {
+    val Hot = Color(0xFF16A34A)    // green-600
+    val Warm = Color(0xFFEAB308)   // yellow-500
+    val Cold = Color(0xFFEF4444)   // red-500
+    val HotTextDark = Color(0xFF86EFAC)  // green-300
+    val HotTextLight = Color(0xFF166534) // green-800
+    val Confetti = listOf(Blue80, Highlight, Color(0xFF4ADE80), Color(0xFFFDE047), White)
+}
