@@ -86,7 +86,7 @@ fun AwardsScreen(
                     onRetry = { onAction(AwardsAction.Refresh) },
                 )
                 is AsyncResult.Success -> if (years.data.isEmpty()) {
-                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalTabBarInset.current)) {
                         EmptyState(
                             icon = Icons.Outlined.EmojiEvents,
                             title = "No awards yet",
