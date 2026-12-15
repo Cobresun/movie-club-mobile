@@ -10,11 +10,13 @@ import cobresun.movieclub.app.awards.domain.Nomination
 import cobresun.movieclub.app.awards.domain.NominationCandidate
 import cobresun.movieclub.app.awards.domain.allRevealed
 import cobresun.movieclub.app.awards.domain.categoryTitleError
+import cobresun.movieclub.app.awards.domain.rebalanceSlate
 import cobresun.movieclub.app.awards.domain.remainingNominationsFor
 import cobresun.movieclub.app.awards.domain.stepChangeError
 import cobresun.movieclub.app.awards.domain.work
 import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.club.domain.ClubFeatures
+import cobresun.movieclub.app.core.domain.ApiError
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.Club
 import cobresun.movieclub.app.core.domain.ClubType
@@ -102,7 +104,7 @@ class AwardsViewModel(
                 }
                 loadSeason()
             }
-            AwardsAction.AdvanceStep -> advance()
+            is AwardsAction.MoveStep -> moveStep(action.step)
             AwardsAction.OpenNewAwards -> openNewAwards()
             AwardsAction.DismissNewAwards -> _state.update { it.copy(newAwards = null) }
             is AwardsAction.CreateYear -> createYear(action.year, action.categories)
@@ -193,7 +195,7 @@ class AwardsViewModel(
         action: String,
         transform: (AwardsSeason) -> AwardsSeason,
         success: String? = null,
-        call: suspend (year: Int) -> Result<Unit, DataError.Remote>,
+        call: suspend (year: Int) -> Result<Unit, ApiError>,
     ) {
         val season = _state.value.loadedSeason ?: return
         _state.update { it.copy(season = AsyncResult.Success(transform(season))) }
@@ -208,16 +210,21 @@ class AwardsViewModel(
         }
     }
 
-    private fun advance() {
+    /** Moves the season one phase forward or back (web `PhaseControls`). */
+    private fun moveStep(target: AwardsStep) {
         val s = _state.value
         val season = s.loadedSeason ?: return
-        val next = season.step.manualNext ?: return
-        if (season.stepChangeError(next, s.memberIds) != null) return
+        if (s.isAdvancing || season.stepChangeError(target, s.memberIds) != null) return
+        val transition = season.step.phase.let { if (target == it.previous?.step) it.previous else it.next }
         _state.update { it.copy(isAdvancing = true) }
         viewModelScope.launch {
-            awardsRepository.setStep(clubSlug, season.year, next)
-                .onSuccess { _state.update { it.copy(season = AsyncResult.Success(season.copy(step = next))) } }
-                .onError { emitError(it, season.step.phase.next?.label?.lowercase() ?: "move on") { advance() } }
+            awardsRepository.setStep(clubSlug, season.year, target)
+                .onSuccess {
+                    _state.update { st ->
+                        st.copy(season = st.loadedSeason?.let { AsyncResult.Success(it.copy(step = target)) } ?: st.season)
+                    }
+                }
+                .onError { emitError(it, transition?.label?.lowercase() ?: "move on") { moveStep(target) } }
             _state.update { it.copy(isAdvancing = false) }
             loadSeason(quiet = true)
         }
@@ -355,13 +362,12 @@ class AwardsViewModel(
                 season.copy(categories = season.categories.map { c ->
                     if (c.title != categoryTitle) return@map c
                     val existing = c.nominations.firstOrNull { it.movieId == movieId }
-                    c.copy(
-                        nominations = if (existing != null) {
-                            c.nominations.map { if (it.movieId == movieId) it.copy(nominatedBy = it.nominatedBy + userId) else it }
-                        } else {
-                            c.nominations + Nomination(movieId, candidate.title, candidate.posterUrl, candidate.releaseYear, listOf(userId), emptyMap())
-                        }
-                    )
+                    val nominations = if (existing != null) {
+                        c.nominations.map { if (it.movieId == movieId) it.copy(nominatedBy = it.nominatedBy + userId) else it }
+                    } else {
+                        c.nominations + Nomination(movieId, candidate.title, candidate.posterUrl, candidate.releaseYear, listOf(userId), emptyMap())
+                    }
+                    c.copy(nominations = rebalanceSlate(c.nominations, nominations))
                 })
             },
         ) { year -> awardsRepository.nominate(clubSlug, year, categoryTitle, movieId, userId) }
@@ -375,9 +381,12 @@ class AwardsViewModel(
                 season.copy(categories = season.categories.map { c ->
                     if (c.title != categoryTitle) c
                     else c.copy(
-                        nominations = c.nominations
-                            .map { if (it.movieId == movieId) it.copy(nominatedBy = it.nominatedBy - userId) else it }
-                            .filter { it.nominatedBy.isNotEmpty() }
+                        nominations = rebalanceSlate(
+                            c.nominations,
+                            c.nominations
+                                .map { if (it.movieId == movieId) it.copy(nominatedBy = it.nominatedBy - userId) else it }
+                                .filter { it.nominatedBy.isNotEmpty() },
+                        )
                     )
                 })
             },
@@ -448,6 +457,11 @@ class AwardsViewModel(
     }
 
     private fun emitError(error: DataError.Remote, action: String, retry: (() -> Unit)? = null) {
+        _events.tryEmit(AwardsEvent.Message(error.toUiMessage(action, retry)))
+    }
+
+    /** Shows the server's reason when it refused the change (web `useAwardsErrorToast`). */
+    private fun emitError(error: ApiError, action: String, retry: (() -> Unit)? = null) {
         _events.tryEmit(AwardsEvent.Message(error.toUiMessage(action, retry)))
     }
 }

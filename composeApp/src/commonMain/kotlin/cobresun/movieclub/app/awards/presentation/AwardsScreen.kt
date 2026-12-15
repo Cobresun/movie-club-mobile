@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -89,10 +90,12 @@ fun AwardsScreen(
                         EmptyState(
                             icon = Icons.Outlined.EmojiEvents,
                             title = "No awards yet",
-                            message = "Run your own awards season: choose categories like Best Picture or Funniest Movie, nominate the movies you reviewed, vote, and reveal the winners together.",
+                            message = "Run your own awards season for the movies your club reviewed in a year.",
                             actionLabel = "Start your first awards",
                             onAction = { onAction(AwardsAction.OpenNewAwards) },
-                        )
+                        ) {
+                            AwardsGuide(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp))
+                        }
                     }
                 } else {
                     when (val season = state.season) {
@@ -109,7 +112,7 @@ fun AwardsScreen(
 
         val season = state.loadedSeason
         AnimatedVisibility(
-            visible = season?.step?.manualNext != null,
+            visible = season?.step?.hasPhaseControls == true,
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalTabBarInset.current),
@@ -207,7 +210,7 @@ private fun SeasonContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 4.dp, bottom = (if (season.step.manualNext != null) 168.dp else 32.dp) + LocalTabBarInset.current),
+            contentPadding = PaddingValues(top = 4.dp, bottom = (if (season.step.hasPhaseControls) 168.dp else 32.dp) + LocalTabBarInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             // Keeps the add-category field reachable above the keyboard.
             modifier = Modifier.fillMaxSize().imePadding(),
@@ -217,6 +220,9 @@ private fun SeasonContent(
             }
             item(key = "phase-description") {
                 StepIntro(season.step.phase.description, Modifier.animateItem())
+            }
+            item(key = "guide") {
+                AwardsGuideCard(season.step, Modifier.animateItem().padding(vertical = 4.dp))
             }
             when (season.step) {
                 AwardsStep.CATEGORIES -> categoriesStep(season, onAction)
@@ -231,14 +237,22 @@ private fun SeasonContent(
     }
 }
 
+/** Whether a phase has a button to move on or reopen the phase before it. */
+private val AwardsStep.hasPhaseControls: Boolean
+    get() = phase.next != null || phase.previous != null
+
 /**
- * Sticky footer with the phase's progress, who the club is waiting on, and the
- * button that closes the phase once nobody is outstanding (web `PhaseControls`).
+ * Sticky footer with the phase's progress, who the club is waiting on, the
+ * button that closes the phase once nobody is outstanding, and the one that
+ * reopens the phase before it (web `PhaseControls`).
  */
 @Composable
 private fun PhaseControls(state: AwardsState, season: AwardsSeason, onAction: (AwardsAction) -> Unit) {
-    val next = season.step.phase.next ?: return
-    var confirming by rememberSaveable { mutableStateOf(false) }
+    val phase = season.step.phase
+    if (phase.next == null && phase.previous == null) return
+    // Saved by target step so the sheet survives rotation.
+    var confirmingStep by rememberSaveable { mutableStateOf<Int?>(null) }
+    val confirming = listOfNotNull(phase.next, phase.previous).firstOrNull { it.step.value == confirmingStep }
     val waitingOn = state.waitingOn
     val blocked = state.advanceBlocked
     val detail = when {
@@ -251,47 +265,59 @@ private fun PhaseControls(state: AwardsState, season: AwardsSeason, onAction: (A
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Row(
-            Modifier.padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).animateContentSize()) {
-                state.phaseProgress?.let {
-                    Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).animateContentSize()) {
+                    state.phaseProgress?.let {
+                        Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    detail?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                detail?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                phase.next?.let { next ->
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = { confirmingStep = next.step.value },
+                        enabled = blocked == null && !state.isAdvancing,
+                        contentPadding = PaddingValues(start = 16.dp, end = 10.dp),
+                    ) {
+                        if (state.isAdvancing) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text(next.label)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            Button(
-                onClick = { confirming = true },
-                enabled = blocked == null && !state.isAdvancing,
-                contentPadding = PaddingValues(start = 16.dp, end = 10.dp),
-            ) {
-                if (state.isAdvancing) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(next.label)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+            phase.previous?.let { previous ->
+                TextButton(
+                    onClick = { confirmingStep = previous.step.value },
+                    enabled = !state.isAdvancing,
+                    contentPadding = PaddingValues(start = 0.dp, end = 12.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, Modifier.size(18.dp))
+                    Text(previous.label)
                 }
             }
         }
     }
-    if (confirming) {
+    confirming?.let { transition ->
         ConfirmSheet(
-            title = "${next.label}?",
-            message = "${next.confirm} There's no going back.",
-            confirmLabel = next.label,
-            onConfirm = { onAction(AwardsAction.AdvanceStep) },
-            onDismiss = { confirming = false },
+            title = "${transition.label}?",
+            message = transition.confirm,
+            confirmLabel = transition.label,
+            onConfirm = { onAction(AwardsAction.MoveStep(transition.step)) },
+            onDismiss = { confirmingStep = null },
         )
     }
 }

@@ -108,7 +108,7 @@ fun NewAwardsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("New awards", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Nominees are the movies the club reviewed during the year you pick. You'll be able to change the categories before nominations open.",
+                    "Nominees are the movies the club reviewed during the year you pick. Whatever you start with, you can change the categories later, even after nominations open.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

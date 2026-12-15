@@ -3,6 +3,7 @@ package cobresun.movieclub.app.core.presentation.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,8 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** Extra content between the message and the action (e.g. a how-it-works list). */
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -58,6 +61,10 @@ fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (content != null) {
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(onClick = onAction) { Text(actionLabel) }

@@ -45,3 +45,18 @@ fun DataError.Remote.toUiMessage(action: String, retry: (() -> Unit)? = null): U
         onAction = if (canRetry) retry else null,
     )
 }
+
+/**
+ * The snackbar message for a failed [action], preferring the server's own reason
+ * (e.g. "Nominations are closed"). A refusal the server explained (4xx) isn't
+ * retried; network and server failures offer [retry].
+ */
+fun ApiError.toUiMessage(action: String, retry: (() -> Unit)? = null): UiMessage {
+    val explained = !serverMessage.isNullOrBlank() && (httpCode ?: 0) in 400..499
+    val canRetry = retry != null && remote.isRetryable && !explained
+    return UiMessage(
+        text = toUserMessage(action),
+        actionLabel = if (canRetry) "Retry" else null,
+        onAction = if (canRetry) retry else null,
+    )
+}

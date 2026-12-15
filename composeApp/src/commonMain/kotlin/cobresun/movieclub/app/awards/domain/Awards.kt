@@ -23,6 +23,21 @@ enum class AwardsStep(val value: Int) {
             PRESENTATION, COMPLETED -> null
         }
 
+    /**
+     * The step the club can reopen from here, or null (web `canStepBack`).
+     * Every step before the ceremony can be reopened without losing anyone's
+     * work; the ceremony reveals the winners, so it can't.
+     */
+    val previous: AwardsStep?
+        get() = when (this) {
+            NOMINATIONS -> CATEGORIES
+            RANKINGS -> NOMINATIONS
+            CATEGORIES, PRESENTATION, COMPLETED -> null
+        }
+
+    /** The step [offset] places from this one, or null past either end (web `stepFrom`). */
+    fun offset(offset: Int): AwardsStep? = entries.firstOrNull { it.value == value + offset }
+
     companion object {
         fun from(value: Int): AwardsStep = entries.firstOrNull { it.value == value } ?: CATEGORIES
 

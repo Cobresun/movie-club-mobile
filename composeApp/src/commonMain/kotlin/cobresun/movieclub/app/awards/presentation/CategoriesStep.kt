@@ -44,9 +44,11 @@ import cobresun.movieclub.app.awards.domain.AwardCategory
 import cobresun.movieclub.app.awards.domain.AWARD_TITLE_MAX_LENGTH
 import cobresun.movieclub.app.awards.domain.AwardsSeason
 import cobresun.movieclub.app.awards.domain.categoryTitleError
+import cobresun.movieclub.app.awards.domain.hasBallots
 import cobresun.movieclub.app.awards.domain.isSameCategoryTitle
 import cobresun.movieclub.app.awards.presentation.components.DragHandle
 import cobresun.movieclub.app.awards.presentation.components.ReorderableColumn
+import cobresun.movieclub.app.core.presentation.components.ConfirmSheet
 import cobresun.movieclub.app.core.presentation.components.EmptyState
 import cobresun.movieclub.app.core.presentation.components.TextInputSheet
 
@@ -74,6 +76,7 @@ fun LazyListScope.categoriesStep(
 @Composable
 private fun CategoryList(categories: List<AwardCategory>, onAction: (AwardsAction) -> Unit) {
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
 
     ReorderableColumn(
         items = categories,
@@ -109,13 +112,40 @@ private fun CategoryList(categories: List<AwardCategory>, onAction: (AwardsActio
             IconButton(onClick = { renaming = category.title }) {
                 Icon(Icons.Outlined.Edit, "Rename ${category.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { onAction(AwardsAction.DeleteCategory(category.title)) }) {
+            IconButton(
+                onClick = {
+                    // A category only has nominations (and ballots) once the club stepped
+                    // back, and removing it would quietly throw other members' work away.
+                    if (category.nominations.isNotEmpty()) {
+                        removing = category.title
+                    } else {
+                        onAction(AwardsAction.DeleteCategory(category.title))
+                    }
+                },
+            ) {
                 Icon(Icons.Outlined.DeleteOutline, "Remove ${category.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 
+    removing?.let { title ->
+        val category = categories.firstOrNull { it.title == title }
+        if (category == null) {
+            removing = null
+        } else {
+            ConfirmSheet(
+                title = "Remove $title?",
+                message = removalWarning(category),
+                confirmLabel = "Remove",
+                destructive = true,
+                onConfirm = { onAction(AwardsAction.DeleteCategory(title)) },
+                onDismiss = { removing = null },
+            )
+        }
+    }
+
     renaming?.let { title ->
+        val hasNominations = categories.firstOrNull { it.title == title }?.nominations?.isNotEmpty() == true
         TextInputSheet(
             title = "Rename category",
             initialValue = title,
@@ -124,6 +154,8 @@ private fun CategoryList(categories: List<AwardCategory>, onAction: (AwardsActio
             onConfirm = { onAction(AwardsAction.RenameCategory(title, it)) },
             onDismiss = { renaming = null },
             maxLength = AWARD_TITLE_MAX_LENGTH,
+            // The server has no rename: it's a remove and an add, so the work goes too.
+            supportingText = if (hasNominations) "Renaming starts this category over: its nominations and votes are removed." else null,
         )
     }
 }
@@ -184,6 +216,14 @@ private fun AddCategory(season: AwardsSeason, onAction: (AwardsAction) -> Unit) 
         }
     }
 }
+
+/** What removing [category] throws away (web `CategoriesView` removal warning). */
+fun removalWarning(category: AwardCategory): String =
+    if (category.hasBallots()) {
+        "Members have already nominated and voted in this category. Removing it removes their nominations and votes too."
+    } else {
+        "Members have already nominated movies in this category. Removing it removes their nominations too."
+    }
 
 /** The phase's description, under the progress bar. */
 @Composable

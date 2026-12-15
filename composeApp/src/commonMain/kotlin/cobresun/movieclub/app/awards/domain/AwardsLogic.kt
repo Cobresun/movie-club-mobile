@@ -93,14 +93,17 @@ val AwardsStep.work: String?
     }
 
 /**
- * Why the season cannot move to [target], or null when it can (web:
- * `stepChangeError`, which the server enforces). The season only ever moves
- * forward, one phase at a time, and the club moves together: nobody can close
- * a phase while a member still has their part of it to do.
+ * Why the season cannot move to [target], or null when it can (web
+ * `stepChangeError`, which the server enforces). The season moves one phase at
+ * a time, and the club moves forward together: nobody can close a phase while
+ * a member still has their part of it to do.
  */
 fun AwardsSeason.stepChangeError(target: AwardsStep, memberIds: Collection<String>): String? {
-    if (target.value != step.value + 1) {
-        return "Awards only move forward, one step at a time"
+    if (target == step.offset(-1)) {
+        return if (step.previous != null) null else "The ceremony can't be undone"
+    }
+    if (target != step.offset(1)) {
+        return "Awards move one step at a time"
     }
     if (step == AwardsStep.CATEGORIES && categories.isEmpty()) {
         return "Add at least one category before opening nominations"
@@ -111,6 +114,21 @@ fun AwardsSeason.stepChangeError(target: AwardsStep, memberIds: Collection<Strin
     }
     return null
 }
+
+/**
+ * [after] as a category's slate once a nomination changes (web `rebalanceSlate`).
+ * A ballot ranks the category's whole slate, so when it gains or loses a
+ * nominee every ballot for it is cleared and the category is voted on again.
+ * Backing a movie that is already nominated keeps the slate, and the ballots
+ * with it. Ballots only exist here when the club reopened nominations from voting.
+ */
+fun rebalanceSlate(before: List<Nomination>, after: List<Nomination>): List<Nomination> {
+    val sameSlate = after.size == before.size && after.all { n -> before.any { it.movieId == n.movieId } }
+    return if (sameSlate) after else after.map { it.copy(ranking = emptyMap()) }
+}
+
+/** Whether anyone has saved a ballot that ranks this category (web `hasBallots`). */
+fun AwardCategory.hasBallots(): Boolean = nominations.any { it.ranking.isNotEmpty() }
 
 /**
  * Nominations in [userId]'s ranked order: ranked ones by rank, then unranked

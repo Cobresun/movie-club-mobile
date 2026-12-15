@@ -22,6 +22,8 @@ import cobresun.movieclub.app.awards.domain.rankingOrderFor
 import cobresun.movieclub.app.awards.domain.remainingNominationsFor
 import cobresun.movieclub.app.awards.domain.scoreAward
 import cobresun.movieclub.app.awards.domain.stepChangeError
+import cobresun.movieclub.app.awards.domain.rebalanceSlate
+import cobresun.movieclub.app.awards.domain.hasBallots
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -163,8 +165,8 @@ class AwardsLogicTest {
     fun stepChangeErrors() {
         val members = listOf("a", "b")
         val empty = season(AwardsStep.CATEGORIES)
-        assertEquals("Awards only move forward, one step at a time", empty.stepChangeError(AwardsStep.RANKINGS, members))
-        assertEquals("Awards only move forward, one step at a time", empty.stepChangeError(AwardsStep.CATEGORIES, members))
+        assertEquals("Awards move one step at a time", empty.stepChangeError(AwardsStep.RANKINGS, members))
+        assertEquals("Awards move one step at a time", empty.stepChangeError(AwardsStep.CATEGORIES, members))
         assertEquals(
             "Add at least one category before opening nominations",
             empty.stepChangeError(AwardsStep.NOMINATIONS, members),
@@ -184,6 +186,45 @@ class AwardsLogicTest {
             voting.stepChangeError(AwardsStep.PRESENTATION, members),
         )
         assertNull(season(AwardsStep.PRESENTATION).stepChangeError(AwardsStep.COMPLETED, members))
+    }
+
+    @Test
+    fun clubCanStepBackBeforeTheCeremony() {
+        val members = listOf("a", "b")
+        // Stepping back never waits on anyone.
+        val nominating = season(AwardsStep.NOMINATIONS, AwardCategory("A", emptyList()))
+        assertNull(nominating.stepChangeError(AwardsStep.CATEGORIES, members))
+        val voting = season(AwardsStep.RANKINGS, AwardCategory("A", listOf(nom(1, "One"), nom(2, "Two"))))
+        assertNull(voting.stepChangeError(AwardsStep.NOMINATIONS, members))
+        assertEquals("Awards move one step at a time", voting.stepChangeError(AwardsStep.CATEGORIES, members))
+
+        assertEquals("The ceremony can't be undone", season(AwardsStep.PRESENTATION).stepChangeError(AwardsStep.RANKINGS, members))
+        assertEquals("The ceremony can't be undone", season(AwardsStep.COMPLETED).stepChangeError(AwardsStep.PRESENTATION, members))
+        assertEquals("Awards move one step at a time", season(AwardsStep.COMPLETED).stepChangeError(AwardsStep.COMPLETED, members))
+
+        assertEquals(AwardsStep.CATEGORIES, AwardsStep.NOMINATIONS.previous)
+        assertEquals(AwardsStep.NOMINATIONS, AwardsStep.RANKINGS.previous)
+        assertNull(AwardsStep.CATEGORIES.previous)
+        assertNull(AwardsStep.PRESENTATION.previous)
+        assertNull(AwardsStep.CATEGORIES.offset(-1))
+        assertNull(AwardsStep.COMPLETED.offset(1))
+    }
+
+    @Test
+    fun changingTheSlateClearsItsBallots() {
+        val before = listOf(nom(1, "One", mapOf("a" to 1, "b" to 2)), nom(2, "Two", mapOf("a" to 2, "b" to 1)))
+        // Backing an existing nominee keeps the slate and its ballots.
+        val backed = before.map { if (it.movieId == 1) it.copy(nominatedBy = it.nominatedBy + "b") else it }
+        assertEquals(backed, rebalanceSlate(before, backed))
+        // A new nominee means everyone ranks the category again.
+        val added = rebalanceSlate(before, before + nom(3, "Three"))
+        assertEquals(listOf(1, 2, 3), added.map { it.movieId })
+        assertTrue(added.all { it.ranking.isEmpty() })
+        // So does losing one.
+        assertTrue(rebalanceSlate(before, before.take(1)).all { it.ranking.isEmpty() })
+
+        assertTrue(AwardCategory("A", before).hasBallots())
+        assertFalse(AwardCategory("A", listOf(nom(1, "One"))).hasBallots())
     }
 
     @Test

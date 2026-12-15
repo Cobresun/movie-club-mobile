@@ -112,7 +112,8 @@ sealed interface AwardsEvent {
 sealed interface AwardsAction {
     data object Refresh : AwardsAction
     data class SelectYear(val year: Int) : AwardsAction
-    data object AdvanceStep : AwardsAction
+    /** Opens the next phase or reopens the previous one. */
+    data class MoveStep(val step: AwardsStep) : AwardsAction
 
     data object OpenNewAwards : AwardsAction
     data object DismissNewAwards : AwardsAction
