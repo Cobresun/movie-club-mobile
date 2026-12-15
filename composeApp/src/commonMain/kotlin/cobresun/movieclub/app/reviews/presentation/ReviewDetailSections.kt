@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -103,32 +106,53 @@ internal fun Work.overview(): String? = when (val d = details) {
     null -> null
 }?.takeIf { it.isNotBlank() }
 
-/** Two lines with Read more / Show less (web `WorkDescription`). */
+/**
+ * Two lines with Read more / Show less (web `WorkDescription`). "Read more" takes a
+ * line of its own, so the text is only cut when that hides at least two lines (#711);
+ * hiding one would show the same height with less of the text.
+ */
 @Composable
 internal fun SynopsisSection(overview: String, modifier: Modifier = Modifier) {
     var expanded by remember(overview) { mutableStateOf(false) }
-    var overflows by remember(overview) { mutableStateOf(false) }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("Synopsis")
-        Text(
-            overview,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (expanded) Int.MAX_VALUE else 2,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-            modifier = Modifier.animateContentSize(tween(300)),
-        )
-        if (overflows || expanded) {
-            Text(
-                if (expanded) "Show less" else "Read more",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button) { expanded = !expanded },
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = constraints.maxWidth
+            val lines = remember(overview, style, width) {
+                measurer.measure(overview, style, constraints = Constraints(maxWidth = width)).lineCount
+            }
+            val clampable = shouldClampSynopsis(lines)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    overview,
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded || !clampable) Int.MAX_VALUE else SYNOPSIS_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.animateContentSize(tween(300)),
+                )
+                if (clampable) {
+                    Text(
+                        if (expanded) "Show less" else "Read more",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clickable(role = Role.Button) { expanded = !expanded }
+                            .padding(vertical = 4.dp),
+                    )
+                }
+            }
         }
     }
 }
+
+private const val SYNOPSIS_LINES = 2
+
+/** Cut to [SYNOPSIS_LINES] only when that hides two lines or more. */
+internal fun shouldClampSynopsis(lineCount: Int): Boolean = lineCount - SYNOPSIS_LINES >= 2
 
 private const val VISIBLE_CAST = 5
 
