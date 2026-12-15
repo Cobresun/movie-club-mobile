@@ -64,6 +64,7 @@ import cobresun.movieclub.app.core.presentation.components.SheetSnackbarHost
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.presentation.components.ConfirmSheet
+import cobresun.movieclub.app.core.presentation.components.AddedByPickerSheet
 import cobresun.movieclub.app.core.presentation.components.ShimmerBox
 import cobresun.movieclub.app.core.presentation.components.WorkHero
 import cobresun.movieclub.app.providers.presentation.WatchProvidersSection
@@ -117,6 +118,7 @@ fun ReviewDetailSheet(
 ) {
     val sheetState = rememberAppSheetState()
     var confirmRemove by remember { mutableStateOf(false) }
+    var pickingAdder by remember { mutableStateOf(false) }
     // A comment field has focus (the only text fields in the sheet).
     var typing by remember { mutableStateOf(false) }
     var scoring by remember(review.work.id) { mutableStateOf(false) }
@@ -156,6 +158,11 @@ fun ReviewDetailSheet(
             var tmdbTapped by remember(work.id) { mutableStateOf(false) }
             // Like web, the hero carries the meta line; the TMDB rating lives under Details.
             WorkHero(work, facts = work.reviewMetaLine()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // An episode is on the reviews list only through its show, so its adder is the show's.
+                if (isListed && work.parentId == null && members.isNotEmpty()) {
+                    ReviewAddedBy(members.firstOrNull { it.id == work.addedByUserId }) { pickingAdder = true }
+                }
                 work.addedDate?.takeIf { isListed }?.let { date ->
                     // An episode's date is its first score's; it's on the list only through its show.
                     if (work.parentId != null) {
@@ -167,6 +174,7 @@ fun ReviewDetailSheet(
                     } else {
                         ReviewedDate(date) { onAction(ReviewsAction.SetReviewedDate(work.id, it)) }
                     }
+                }
                 }
             }
 
@@ -287,6 +295,15 @@ fun ReviewDetailSheet(
             },
             onRemove = { onAction(ReviewsAction.DeleteScore(work.id)) },
             onDismiss = { scoring = false },
+        )
+    }
+
+    if (pickingAdder) {
+        AddedByPickerSheet(
+            members = members,
+            selectedId = members.firstOrNull { it.id == work.addedByUserId }?.id,
+            onSelect = { onAction(ReviewsAction.ChangeAddedBy(work.id, it)) },
+            onDismiss = { pickingAdder = false },
         )
     }
 

@@ -321,6 +321,8 @@ sealed interface ReviewsAction {
     /** A just-added show's glow has played. */
     data class JustAddedSeen(val showId: String) : ReviewsAction
     data class SetReviewedDate(val workId: String, val date: LocalDate) : ReviewsAction
+    /** Who added the work to reviews; null clears it (web #619, #630). */
+    data class ChangeAddedBy(val workId: String, val userId: String?) : ReviewsAction
     data class DeleteScore(val workId: String) : ReviewsAction
     data class RevealScores(val workId: String) : ReviewsAction
     data class AddComment(val content: String, val spoiler: Boolean, val gifId: String? = null) : ReviewsAction

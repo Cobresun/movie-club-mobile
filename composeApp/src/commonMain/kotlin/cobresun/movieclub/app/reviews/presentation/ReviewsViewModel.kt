@@ -163,6 +163,7 @@ class ReviewsViewModel(
                 s.copy(tv = s.tv.copy(justAddedShowIds = s.tv.justAddedShowIds - action.showId))
             }
             is ReviewsAction.SetReviewedDate -> setReviewedDate(action.workId, action.date)
+            is ReviewsAction.ChangeAddedBy -> changeAddedBy(action.workId, action.userId)
             is ReviewsAction.DeleteScore -> deleteScore(action.workId)
             is ReviewsAction.RevealScores -> _state.update { it.copy(revealedWorkIds = it.revealedWorkIds + action.workId) }
             is ReviewsAction.AddComment -> comments.add(action.content, action.spoiler, action.gifId)
@@ -578,6 +579,31 @@ class ReviewsViewModel(
                     emitError(error, "change the date")
                 }
             // Quietly (no refresh spinner): the server's timestamp re-sorts the grid.
+            fetchReviews()
+        }
+    }
+
+    /**
+     * Web `useUpdateReviewAddedBy`: the sheet shows the new adder at once and goes back if
+     * the server says no; the reviews refetch either way.
+     */
+    private fun changeAddedBy(workId: String, userId: String?) {
+        val review = _state.value.review(workId) ?: return
+        val previous = review.work.addedByUserId
+        if (previous == userId) return
+        updateReview(workId) { it.copy(work = it.work.copy(addedByUserId = userId)) }
+        viewModelScope.launch {
+            val result = when (val listId = listsRepository.getReviewsListId(clubSlug)) {
+                is Result.Success -> listsRepository.setAddedBy(clubSlug, listId.data, workId, userId)
+                is Result.Error -> listId
+            }
+            result.onError { error ->
+                // Only undo our own change: a reload since may have brought a newer one.
+                if (_state.value.review(workId)?.work?.addedByUserId == userId) {
+                    updateReview(workId) { it.copy(work = it.work.copy(addedByUserId = previous)) }
+                }
+                emitError(error, "change who added ${review.work.title}") { changeAddedBy(workId, userId) }
+            }
             fetchReviews()
         }
     }
