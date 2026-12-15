@@ -39,6 +39,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -131,6 +135,11 @@ private class CubeEdgeOverscroll : OverscrollEffect {
     }
 }
 
+private val AnswersSaver = listSaver<SnapshotStateMap<String, String>, String>(
+    save = { map -> map.flatMap { (cardId, optionId) -> listOf(cardId, optionId) } },
+    restore = { flat -> mutableStateMapOf(*flat.chunked(2).map { it[0] to it[1] }.toTypedArray()) },
+)
+
 /** Lays [this] out at the card's fixed size and scales it to [scale], top-left anchored. */
 private fun Modifier.scaledCard(scale: Float): Modifier = layout { measurable, _ ->
     val width = CARD_WIDTH.roundToPx()
@@ -168,6 +177,17 @@ internal fun WrappedStory(
 ) {
     val scope = rememberCoroutineScope()
     val overscroll = remember { CubeEdgeOverscroll() }
+
+    // The option each trivia card was answered with, by card id. A buzz on the
+    // reveal: a cheer for a right guess, a warning for a wrong one.
+    val chosen = rememberSaveable(saver = AnswersSaver) { mutableStateMapOf() }
+    val answers = remember(cards, chosen, hapticFeedback) {
+        TriviaAnswers(chosen, cards) { card, optionId ->
+            chosen[card.id] = optionId
+            val trivia = (card.content as? WrappedCardContent.Trivia)?.trivia
+            if (trivia?.answerId == optionId) hapticFeedback.performSuccess() else hapticFeedback.performWarning()
+        }
+    }
 
     // A tick each time a turn lands on a new card.
     LaunchedEffect(pagerState, hapticFeedback) {
@@ -252,7 +272,10 @@ internal fun WrappedStory(
                                 }
                             },
                     ) {
-                        CompositionLocalProvider(LocalCardReveal provides CardReveal(started = seen || facing, instant = reducedMotion)) {
+                        CompositionLocalProvider(
+                            LocalCardReveal provides CardReveal(started = seen || facing, instant = reducedMotion),
+                            LocalTriviaAnswers provides answers,
+                        ) {
                             WrappedCardFrame(
                                 card = cards[page],
                                 clubName = clubName,

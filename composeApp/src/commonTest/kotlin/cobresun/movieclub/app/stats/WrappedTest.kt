@@ -153,14 +153,14 @@ class WrappedTest {
 
     // --- Closest matches ----------------------------------------------------------
 
-    @Test fun closestMatchesPairEachMemberWithTheirMostAlikeClubmate() {
+    @Test fun closestMatchesListAPairWhoPickedEachOtherOnce() {
         val works = listOf("1", "2", "3").map { movie(it, mapOf("a" to 8.0, "b" to 7.0, "c" to 2.0)) }
         val matches = computeClosestMatches(works, trio)
         assertEquals(
-            listOf("Alice Smith" to "Bob Jones", "Bob Jones" to "Alice Smith", "Cara Lee" to "Bob Jones"),
-            matches.map { it.member.name to it.match.name },
+            listOf(Triple("Alice Smith", "Bob Jones", true), Triple("Cara Lee", "Bob Jones", false)),
+            matches.map { Triple(it.member.name, it.match.name, it.mutual) },
         )
-        assertEquals(listOf(90.0, 90.0, 50.0), matches.map { it.similarityPercent })
+        assertEquals(listOf(90.0, 50.0), matches.map { it.similarityPercent })
     }
 
     @Test fun activeMembersAreThoseWhoScoredSomething() {
@@ -187,7 +187,10 @@ class WrappedTest {
             movie("$i", mapOf("a" to i.toDouble(), "b" to (10 - i).toDouble(), "c" to 5.0), runtime = 100, directors = if (i <= 2) listOf("Nolan") else emptyList())
         }
         assertEquals(
-            listOf("intro", "hours-watched", "top-picks", "bottom-picks", "most-divisive", "top-director", "hot-takes", "taste-twins", "closest-matches"),
+            listOf(
+                "intro", "hours-trivia", "hours-watched", "top-picks", "bottom-picks", "most-divisive", "top-director",
+                "hot-take-trivia", "hot-takes", "taste-twins-trivia", "taste-twins", "closest-matches", "trivia-score",
+            ),
             deck(works).map { it.id },
         )
     }
@@ -198,23 +201,31 @@ class WrappedTest {
             book("2", mapOf("a" to 6.0, "b" to 6.0), pages = 250, authors = listOf("Le Guin")),
         )
         val cards = deck(works, listOf(alice, bob), ClubType.BOOK)
-        assertEquals(listOf("intro", "pages-read", "top-picks", "bottom-picks", "most-divisive", "top-author", "hot-takes"), cards.map { it.id })
-        val pages = cards[1].content as WrappedCardContent.Volume
+        assertEquals(
+            listOf(
+                // Tied averages and a tied hot take leave nothing fair to ask but the pages.
+                "intro", "pages-trivia", "pages-read", "top-picks", "bottom-picks", "most-divisive",
+                "top-author", "hot-takes", "trivia-score",
+            ),
+            cards.map { it.id },
+        )
+        val pages = cards.first { it.id == "pages-read" }.content as WrappedCardContent.Volume
         assertEquals(VolumeUnit.PAGES, pages.unit)
         assertEquals(550, pages.value)
         assertEquals("Across 2 books.", pages.detail)
-        assertEquals("Most-read author", cards[5].label)
-        assertEquals("books", (cards[5].content as WrappedCardContent.Person).countNoun)
+        val author = cards.first { it.id == "top-author" }
+        assertEquals("Most-read author", author.label)
+        assertEquals("books", (author.content as WrappedCardContent.Person).countNoun)
         assertEquals("books read", (cards[0].content as WrappedCardContent.Intro).countLabel)
     }
 
     @Test fun timeTogetherRoundsToHoursAndMentionsDaysOnceThereIsOne() {
-        val short = deck(listOf(movie("1", runtime = 90)))[1].content as WrappedCardContent.Volume
+        val short = deck(listOf(movie("1", runtime = 90))).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
         assertEquals(2, short.value)
         assertEquals("hours watched", short.unitLabel)
         assertEquals("Across 1 movies.", short.detail)
 
-        val long = deck((1..12).map { movie("$it", runtime = 150) })[1].content as WrappedCardContent.Volume
+        val long = deck((1..12).map { movie("$it", runtime = 150) }).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
         assertEquals(30, long.value)
         assertEquals("12 movies, or 1.3 days of non-stop viewing.", long.detail)
     }
@@ -271,15 +282,20 @@ class WrappedTest {
         assertEquals(alice to cara, card.opposites?.let { it.memberA to it.memberB })
     }
 
-    @Test fun closestMatchesOnlyForClubsOfMoreThanTwoAndFivePerCard() {
+    @Test fun closestMatchesLeaveOutTheTasteTwinsAndFitFivePerCard() {
+        // Two members are the taste twins and nothing else: no card.
         val pairWorks = (1..3).map { movie("$it", mapOf("a" to 8.0, "b" to 6.0)) }
         assertFalse(deck(pairWorks, listOf(alice, bob)).any { it.id.startsWith("closest-matches") })
 
-        val members = (1..6).map { Member("m$it", "m$it@x", "Member $it") }
-        val works = (1..3).map { w -> movie("$w", members.mapIndexed { i, m -> m.id to i.toDouble() }.toMap()) }
+        // Scores a step apart: m1 and m2 pick each other (the twins), everyone else the one below.
+        val members = (1..13).map { Member("m${it.toString().padStart(2, '0')}", "m$it@x", "Member $it") }
+        val works = (1..3).map { w -> movie("$w", members.mapIndexed { i, m -> m.id to (i * 0.5) }.toMap()) }
         val cards = deck(works, members).filter { it.id.startsWith("closest-matches") }
-        assertEquals(listOf("closest-matches-1", "closest-matches-2"), cards.map { it.id })
-        assertEquals(listOf(5, 1), cards.map { (it.content as WrappedCardContent.ClosestMatches).matches.size })
+        assertEquals(listOf("closest-matches-1", "closest-matches-2", "closest-matches-3"), cards.map { it.id })
+        val matches = cards.flatMap { (it.content as WrappedCardContent.ClosestMatches).matches }
+        assertEquals(listOf(5, 5, 1), cards.map { (it.content as WrappedCardContent.ClosestMatches).matches.size })
+        assertFalse(matches.any { it.member.id == "m01" || it.match.id == "m01" })
+        assertFalse(matches.any { it.mutual })
     }
 
     @Test fun deckForAYearOnlyUsesThatYearsWorks() {

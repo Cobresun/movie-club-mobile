@@ -187,6 +187,8 @@ object WrappedColors {
     val Ink = White
     val Backdrop = DarkGray10
     private val Slate900 = Color(0xFF0F172A)
+    /** Dark text on an [Ink] fill, e.g. a revealed trivia answer. */
+    val InkOn = Slate900
 
     val Violet = listOf(Color(0xFF7C3AED), Color(0xFF86198F), Slate900)   // violet-600, fuchsia-800
     val Blue = listOf(Blue80, Color(0xFF1E40AF), Slate900)                // primary, blue-800

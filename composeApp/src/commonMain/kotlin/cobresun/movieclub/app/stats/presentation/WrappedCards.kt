@@ -23,6 +23,20 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -191,7 +205,7 @@ internal fun WrappedCardFrame(card: WrappedCard, clubName: String, year: Int, mo
                 weight = FontWeight.Bold, alpha = 0.9f, tracking = 0.1.em,
             )
             Column(Modifier.padding(top = 16.dp).weight(1f).fillMaxWidth()) {
-                CardContent(card.content)
+                CompositionLocalProvider(LocalWrappedCard provides card) { CardContent(card.content) }
             }
             Eyebrow("Movie Club", 11.sp, 0.5f, Modifier.padding(top = 16.dp))
         }
@@ -209,6 +223,8 @@ private fun CardContent(content: WrappedCardContent) {
         is WrappedCardContent.HotTakes -> HotTakesCard(content)
         is WrappedCardContent.TasteTwins -> TasteTwinsCard(content)
         is WrappedCardContent.ClosestMatches -> ClosestMatchesCard(content)
+        is WrappedCardContent.Trivia -> TriviaCard(content)
+        is WrappedCardContent.TriviaScore -> TriviaScoreCard(content)
     }
 }
 
@@ -416,10 +432,177 @@ private fun ClosestMatchesCard(c: WrappedCardContent.ClosestMatches) =
             Row(Modifier.fillMaxWidth().rise(index), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AvatarPair(match.member, match.match, 40.dp)
                 NamesSentence(
-                    listOf(match.member.firstName() to true, "is closest to" to false, match.match.firstName() to true),
+                    if (match.mutual) {
+                        listOf(
+                            match.member.firstName() to true, "and" to false, match.match.firstName() to true,
+                            "are each other's closest" to false,
+                        )
+                    } else {
+                        listOf(match.member.firstName() to true, "is closest to" to false, match.match.firstName() to true)
+                    },
                     Modifier.weight(1f),
                 )
                 CardText("${match.similarityPercent.roundToInt()}%", 20.sp, weight = FontWeight.Bold, tabular = true)
             }
         }
     }
+
+// --- Trivia ------------------------------------------------------------------
+
+/**
+ * The viewer's trivia answers for one year's story, by card id. Provided by
+ * the story player; the score card reads it back.
+ */
+@Stable
+internal class TriviaAnswers(
+    private val chosen: Map<String, String>,
+    private val cards: List<WrappedCard>,
+    private val onChoose: (card: WrappedCard, optionId: String) -> Unit,
+) {
+    fun chosenFor(cardId: String): String? = chosen[cardId]
+    fun choose(card: WrappedCard, optionId: String) {
+        if (chosen[card.id] == null) onChoose(card, optionId)
+    }
+    val answeredCount: Int get() = chosen.size
+    val correctCount: Int
+        get() = cards.count { card ->
+            val trivia = (card.content as? WrappedCardContent.Trivia)?.trivia ?: return@count false
+            chosen[card.id] == trivia.answerId
+        }
+}
+
+internal val LocalTriviaAnswers = compositionLocalOf { TriviaAnswers(emptyMap(), emptyList()) { _, _ -> } }
+
+/** The card being drawn, so a trivia card can record its own answer. */
+internal val LocalWrappedCard = compositionLocalOf<WrappedCard?> { null }
+
+@Composable
+private fun TriviaCard(c: WrappedCardContent.Trivia) = CenteredColumn {
+    val trivia = c.trivia
+    val card = LocalWrappedCard.current
+    val answers = LocalTriviaAnswers.current
+    val chosenId = card?.let { answers.chosenFor(it.id) }
+    val answered = chosenId != null
+    Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, tint = Ink.copy(alpha = 0.8f), modifier = Modifier.size(40.dp).rise(0))
+    CardText(
+        trivia.question, 24.sp, Modifier.padding(top = 12.dp).rise(1).semantics { heading() },
+        weight = FontWeight.Bold, lineHeight = 1.25f,
+    )
+    Column(Modifier.padding(top = 20.dp).fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        trivia.options.forEachIndexed { index, option ->
+            val isAnswer = option.id == trivia.answerId
+            val background = when {
+                !answered -> Ink.copy(alpha = 0.15f)
+                isAnswer -> Ink
+                else -> Ink.copy(alpha = 0.1f)
+            }
+            val content = when {
+                answered && isAnswer -> WrappedColors.InkOn
+                answered -> Ink.copy(alpha = 0.6f)
+                else -> Ink
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .rise(index + 2)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(background)
+                    // Once answered the options stop taking taps, so a tap on one turns the card.
+                    .then(
+                        if (answered || card == null) Modifier
+                        else Modifier.clickable(role = Role.Button) { answers.choose(card, option.id) }
+                    )
+                    .semantics {
+                        if (answered) {
+                            stateDescription = when {
+                                isAnswer -> "Answer"
+                                option.id == chosenId -> "Your guess"
+                                else -> ""
+                            }
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!option.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = option.imageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(32.dp).height(48.dp).clip(RoundedCornerShape(4.dp)),
+                    )
+                }
+                if (option.people.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        option.people.forEach { CardAvatar(it.name, it.imageUrl, 28.dp) }
+                    }
+                }
+                Text(
+                    option.label,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = content, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                )
+                val mark = when {
+                    answered && isAnswer -> Icons.Default.Check to "Answer"
+                    option.id == chosenId -> Icons.Default.Close to "Your guess"
+                    else -> null
+                }
+                mark?.let { (icon, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
+                        Text(
+                            label.uppercase(),
+                            maxLines = 1,
+                            style = TextStyle(color = content, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.05.em),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val status = buildAnnotatedString {
+        if (answered) {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(if (chosenId == trivia.answerId) "Correct!" else "Not quite.") }
+            append(" ")
+            append(trivia.reveal)
+        } else {
+            withStyle(SpanStyle(color = Ink.copy(alpha = 0.7f))) { append("Take a guess, or tap ahead to find out.") }
+        }
+    }
+    Text(
+        status,
+        Modifier.padding(top = 16.dp).heightIn(min = 56.dp).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        style = TextStyle(color = Ink, fontSize = 14.sp, lineHeight = 1.375.em),
+    )
+}
+
+@Composable
+private fun TriviaScoreCard(c: WrappedCardContent.TriviaScore) = CenteredColumn {
+    val answers = LocalTriviaAnswers.current
+    val correct = answers.correctCount
+    val answeredCount = answers.answeredCount
+    val skipped = c.questionCount - answeredCount
+    val verdict = when {
+        answeredCount == 0 -> "No guesses this time. Go back and test yourself."
+        correct == c.questionCount -> "Perfect. You know this club inside out."
+        correct * 2 >= c.questionCount -> "Not bad. You were paying attention."
+        else -> "Turns out this club is full of surprises."
+    }
+    Icon(Icons.Outlined.EmojiEvents, null, tint = Ink.copy(alpha = 0.8f), modifier = Modifier.size(44.dp).rise(0))
+    CardText(
+        "$correct/${c.questionCount}", 72.sp, Modifier.padding(top = 16.dp).rise(1),
+        weight = FontWeight.Bold, lineHeight = 1f, tracking = (-0.025).em, tabular = true, maxLines = 1,
+    )
+    CardText("guessed right", 30.sp, Modifier.padding(top = 8.dp).rise(2), weight = FontWeight.SemiBold)
+    CardText(verdict, 18.sp, Modifier.padding(top = 24.dp).rise(3), alpha = 0.8f)
+    if (skipped > 0) {
+        CardText(
+            "$skipped ${if (skipped == 1) "question" else "questions"} skipped", 14.sp,
+            Modifier.padding(top = 8.dp).rise(4), alpha = 0.6f,
+        )
+    }
+}

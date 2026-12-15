@@ -56,6 +56,12 @@ sealed interface WrappedCardContent {
         val works: List<String>,
     ) : WrappedCardContent
 
+    /** A question asked just before the card that answers it. */
+    data class Trivia(val trivia: cobresun.movieclub.app.stats.domain.Trivia) : WrappedCardContent
+
+    /** How many of the year's trivia questions the viewer got right; last in the deck. */
+    data class TriviaScore(val questionCount: Int) : WrappedCardContent
+
     data class Volume(
         val unit: VolumeUnit,
         val value: Long,
@@ -105,8 +111,27 @@ private const val MATCHES_PER_CARD = 5
 private const val MIN_WORKS_FOR_DIVISIVE = 2
 /** A "most-watched" director needs to have been watched more than once. */
 private const val MIN_PERSON_WORKS = 2
+/** With one work, "how many hours?" is just that work's runtime. */
+private const val MIN_WORKS_FOR_VOLUME_TRIVIA = 2
 
 private fun countNoun(type: ClubType): String = if (type == ClubType.BOOK) "books" else "movies"
+private fun singularNoun(type: ClubType): String = if (type == ClubType.BOOK) "book" else "movie"
+
+private fun minutesWatched(ctx: WrappedContext): Int =
+    ctx.movies.sumOf { (it.work.details as WorkDetails.Movie).runtimeMinutes ?: 0 }
+
+private fun pagesInYear(ctx: WrappedContext): Int =
+    ctx.books.sumOf { (it.work.details as WorkDetails.Book).pageCount ?: 0 }
+
+/** A trivia slot: one card, or none when the question can't be asked fairly. */
+private fun triviaDef(
+    key: String,
+    label: String,
+    tone: WrappedTone,
+    trivia: (ctx: WrappedContext, seed: String) -> Trivia?,
+) = CardDef(key, label, tone) { ctx ->
+    listOfNotNull(trivia(ctx, "${ctx.year}-$key")?.let { WrappedCardContent.Trivia(it) })
+}
 private fun countLabel(type: ClubType): String = if (type == ClubType.BOOK) "books read" else "movies watched"
 
 /** JavaScript's `toFixed(1)`: always one decimal place ("7.0", "-2.5"). */
@@ -159,9 +184,14 @@ private val tasteTwins = CardDef("taste-twins", "Who agreed with whom", WrappedT
 }
 
 private val closestMatches = CardDef("closest-matches", "Closest matches", WrappedTone.VIOLET) { ctx ->
-    // With two members the taste-twins card already says everything this would.
-    if (ctx.members.size <= 2) return@CardDef emptyList()
-    computeClosestMatches(ctx.reviews, ctx.members).chunked(MATCHES_PER_CARD).map { WrappedCardContent.ClosestMatches(it) }
+    // Leave out the pair the taste-twins card just showed; in a two-member club
+    // that is the only pair, so the card disappears.
+    val twins = computeTasteSimilarity(ctx.reviews, ctx.members).mostSimilar
+    val twinIds = setOfNotNull(twins?.memberA?.id, twins?.memberB?.id)
+    computeClosestMatches(ctx.reviews, ctx.members)
+        .filterNot { it.member.id in twinIds && it.match.id in twinIds }
+        .chunked(MATCHES_PER_CARD)
+        .map { WrappedCardContent.ClosestMatches(it) }
 }
 
 private fun personCard(person: PersonStat?, noun: String): List<WrappedCardContent> {
@@ -180,7 +210,7 @@ private fun personCard(person: PersonStat?, noun: String): List<WrappedCardConte
 
 private val hoursWatched = CardDef("hours-watched", "Time together", WrappedTone.BLUE) { ctx ->
     val movies = ctx.movies
-    val minutes = movies.sumOf { (it.work.details as WorkDetails.Movie).runtimeMinutes ?: 0 }
+    val minutes = minutesWatched(ctx)
     if (minutes == 0) return@CardDef emptyList()
     val days = minutes / (60.0 * 24)
     listOf(
@@ -196,7 +226,7 @@ private val hoursWatched = CardDef("hours-watched", "Time together", WrappedTone
 
 private val pagesRead = CardDef("pages-read", "Time together", WrappedTone.BLUE) { ctx ->
     val books = ctx.books
-    val pages = books.sumOf { (it.work.details as WorkDetails.Book).pageCount ?: 0 }
+    val pages = pagesInYear(ctx)
     if (pages == 0) return@CardDef emptyList()
     listOf(
         WrappedCardContent.Volume(
@@ -216,29 +246,73 @@ private val topAuthor = CardDef("top-author", "Most-read author", WrappedTone.AM
     personCard(computeTopAuthors(ctx.books).firstOrNull(), countNoun(ctx.clubType))
 }
 
+private val hoursTrivia = triviaDef("hours-trivia", "Guess the hours", WrappedTone.BLUE) { ctx, seed ->
+    if (ctx.movies.size < MIN_WORKS_FOR_VOLUME_TRIVIA) return@triviaDef null
+    val hours = (minutesWatched(ctx) / 60.0).roundToInt()
+    numberTrivia(
+        seed, hours, "hour",
+        "How many hours of movies did the club watch in ${ctx.year}?",
+        "${countLabel(hours, "hour")} across ${countLabel(ctx.movies.size, "movie")}.",
+    )
+}
+
+private val pagesTrivia = triviaDef("pages-trivia", "Guess the pages", WrappedTone.BLUE) { ctx, seed ->
+    if (ctx.books.size < MIN_WORKS_FOR_VOLUME_TRIVIA) return@triviaDef null
+    val pages = pagesInYear(ctx)
+    numberTrivia(
+        seed, pages, "page",
+        "How many pages did the club read in ${ctx.year}?",
+        "${countLabel(pages, "page")} across ${countLabel(ctx.books.size, "book")}.",
+    )
+}
+
+private val topPickTriviaCard = triviaDef("top-pick-trivia", "Guess the top pick", WrappedTone.EMERALD) { ctx, seed ->
+    topPickTrivia(seed, ctx.reviews, singularNoun(ctx.clubType))
+}
+
+private val hotTakeTriviaCard = triviaDef("hot-take-trivia", "Guess the hot take", WrappedTone.ROSE) { ctx, seed ->
+    hotTakeTrivia(seed, ctx.reviews, ctx.members)
+}
+
+private val tasteTwinsTriviaCard = triviaDef("taste-twins-trivia", "Guess the taste twins", WrappedTone.SKY) { ctx, seed ->
+    tasteTwinsTrivia(seed, ctx.reviews, ctx.members)
+}
+
 /**
  * The card order per club type. The slots that differ — how much the club got
  * through, and whose work it kept coming back to — are the only type-specific
  * entries; everything score-based is shared.
  */
 private fun deckFor(type: ClubType): List<CardDef> = when (type) {
-    ClubType.MOVIE -> listOf(intro, hoursWatched, topPicks, bottomPicks, mostDivisive, topDirector, hotTakes, tasteTwins, closestMatches)
-    ClubType.BOOK -> listOf(intro, pagesRead, topPicks, bottomPicks, mostDivisive, topAuthor, hotTakes, tasteTwins, closestMatches)
+    ClubType.MOVIE -> listOf(
+        intro, hoursTrivia, hoursWatched, topPickTriviaCard, topPicks, bottomPicks, mostDivisive, topDirector,
+        hotTakeTriviaCard, hotTakes, tasteTwinsTriviaCard, tasteTwins, closestMatches,
+    )
+    ClubType.BOOK -> listOf(
+        intro, pagesTrivia, pagesRead, topPickTriviaCard, topPicks, bottomPicks, mostDivisive, topAuthor,
+        hotTakeTriviaCard, hotTakes, tasteTwinsTriviaCard, tasteTwins, closestMatches,
+    )
+    // Web TV clubs (no ClubType here yet) get the score-based cards only, with no trivia:
+    // intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches.
 }
 
-fun buildWrappedDeck(ctx: WrappedContext): List<WrappedCard> =
-    deckFor(ctx.clubType).flatMap { def ->
-        val cards = def.cards(ctx)
-        cards.mapIndexed { index, content ->
-            val many = cards.size > 1
+fun buildWrappedDeck(ctx: WrappedContext): List<WrappedCard> {
+    val cards = deckFor(ctx.clubType).flatMap { def ->
+        val defCards = def.cards(ctx)
+        defCards.mapIndexed { index, content ->
+            val many = defCards.size > 1
             WrappedCard(
                 id = if (many) "${def.key}-${index + 1}" else def.key,
-                label = if (many) "${def.label} (${index + 1} of ${cards.size})" else def.label,
+                label = if (many) "${def.label} (${index + 1} of ${defCards.size})" else def.label,
                 tone = def.tone,
                 content = content,
             )
         }
     }
+    val questionCount = cards.count { it.content is WrappedCardContent.Trivia }
+    if (questionCount == 0) return cards
+    return cards + WrappedCard("trivia-score", "Trivia score", WrappedTone.VIOLET, WrappedCardContent.TriviaScore(questionCount))
+}
 
 /** The deck for [year] of a club's scored [reviews]; empty when nothing was scored that year. */
 fun buildWrappedDeck(year: Int, clubType: ClubType, reviews: List<Review>, members: List<Member>): List<WrappedCard> {

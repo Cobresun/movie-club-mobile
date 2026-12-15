@@ -2,6 +2,7 @@ package cobresun.movieclub.app.stats.domain
 
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.reviews.domain.Review
+import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
@@ -36,6 +37,28 @@ fun currentWrappedYear(now: Instant = Clock.System.now()): Int = now.utcYear()
 /** Every year the club reviewed something in whose Wrapped is out, newest first. */
 fun wrappedYears(reviews: List<Review>, now: Instant = Clock.System.now()): List<Int> =
     reviews.mapNotNull(::reviewYear).distinct().filter { isYearReleased(it, now) }.sortedDescending()
+
+/** How many days into January a newly released Wrapped is promoted for. */
+private const val WRAPPED_SEASON_DAYS = 14
+
+/**
+ * Whether [now] is in Wrapped season: the first two weeks of January (UTC),
+ * right after last year's Wrapped comes out.
+ */
+fun isWrappedSeason(now: Instant = Clock.System.now()): Boolean {
+    val date = now.toLocalDateTime(TimeZone.UTC)
+    return date.month == Month.JANUARY && date.day <= WRAPPED_SEASON_DAYS
+}
+
+/**
+ * The Wrapped to announce: last year's, during Wrapped season, if the club
+ * scored something then. A club whose newest Wrapped is older has nothing new.
+ */
+fun newWrappedYear(reviews: List<Review>, now: Instant = Clock.System.now()): Int? {
+    if (!isWrappedSeason(now)) return null
+    val lastYear = now.utcYear() - 1
+    return lastYear.takeIf { it in wrappedYears(reviews, now) }
+}
 
 fun worksInYear(reviews: List<Review>, year: Int): List<Review> = reviews.filter { reviewYear(it) == year }
 
@@ -102,12 +125,28 @@ fun computeHotTakes(reviews: List<Review>, members: List<Member>): List<HotTake>
     return takes.sortedByDescending { abs(it.gap) }
 }
 
-data class ClosestMatch(val member: Member, val match: Member, val similarityPercent: Double)
+data class ClosestMatch(
+    val member: Member,
+    val match: Member,
+    val similarityPercent: Double,
+    /** Both members are each other's closest match, so the pair is listed once. */
+    val mutual: Boolean,
+)
 
-/** Each member's most like-minded clubmate, closest pairs first. */
-fun computeClosestMatches(reviews: List<Review>, members: List<Member>): List<ClosestMatch> =
-    members.mapNotNull { member ->
-        computeTasteSimilarity(reviews, members, member.id).mostSimilar?.let {
-            ClosestMatch(it.memberA, it.memberB, it.similarityPercent)
-        }
+/**
+ * Each member's most like-minded clubmate, closest pairs first. A pair who
+ * picked each other collapses into a single mutual entry rather than appearing
+ * once from each side.
+ */
+fun computeClosestMatches(reviews: List<Review>, members: List<Member>): List<ClosestMatch> {
+    val closest = LinkedHashMap<String, PairSimilarity>()
+    for (member in members) {
+        computeTasteSimilarity(reviews, members, member.id).mostSimilar?.let { closest[it.memberA.id] = it }
+    }
+    return closest.values.mapNotNull { pair ->
+        val mutual = closest[pair.memberB.id]?.memberB?.id == pair.memberA.id
+        // Keep one side of a mutual pair.
+        if (mutual && pair.memberA.id > pair.memberB.id) null
+        else ClosestMatch(pair.memberA, pair.memberB, pair.similarityPercent, mutual)
     }.sortedByDescending { it.similarityPercent }
+}

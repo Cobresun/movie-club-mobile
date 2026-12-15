@@ -269,21 +269,15 @@ fun computeLeaderboard(reviews: List<Review>, members: List<Member>): List<Leade
     }
 }
 
-/**
- * Closest and furthest-apart member pairs by average score difference over
- * works both scored (3+ needed). With [memberId], only that member's pairs,
- * oriented so they're always `memberA`.
- */
-fun computeTasteSimilarity(reviews: List<Review>, members: List<Member>, memberId: String? = null): TasteSimilarity {
+/** Every pair of members who scored enough of the same works (3+) to compare, in member order. */
+fun computeMemberPairSimilarities(reviews: List<Review>, members: List<Member>): List<PairSimilarity> {
     val pairs = mutableListOf<PairSimilarity>()
     for (i in members.indices) for (j in i + 1 until members.size) {
-        var a = members[i]
-        var b = members[j]
-        if (memberId != null && b.id == memberId) a = b.also { b = a }
-        if (memberId != null && a.id != memberId) continue
+        val a = members[i]
+        val b = members[j]
         val shared = reviews.mapNotNull { r ->
-            val sa = r.scores[a.id]?.value ?: return@mapNotNull null
-            val sb = r.scores[b.id]?.value ?: return@mapNotNull null
+            val sa = r.scores[a.id]?.value?.takeUnless { it.isNaN() } ?: return@mapNotNull null
+            val sb = r.scores[b.id]?.value?.takeUnless { it.isNaN() } ?: return@mapNotNull null
             Agreement(r.work, sa, sb)
         }
         if (shared.size < MIN_SHARED_REVIEWS) continue
@@ -299,8 +293,32 @@ fun computeTasteSimilarity(reviews: List<Review>, members: List<Member>, memberI
             worstAgreements = sorted.takeLast(3).sortedByDescending { it.difference },
         )
     }
-    if (pairs.isEmpty()) return TasteSimilarity(null, null)
-    val sorted = pairs.sortedByDescending { it.similarityPercent }
+    return pairs
+}
+
+private fun Agreement.swapped() = copy(scoreA = scoreB, scoreB = scoreA)
+
+/** [this] pair with [memberId] in the `memberA` slot (and their scores first). */
+private fun PairSimilarity.orientedTo(memberId: String): PairSimilarity =
+    if (memberA.id == memberId) this
+    else copy(
+        memberA = memberB,
+        memberB = memberA,
+        bestAgreements = bestAgreements.map { it.swapped() },
+        worstAgreements = worstAgreements.map { it.swapped() },
+    )
+
+/**
+ * Closest and furthest-apart member pairs by average score difference over
+ * works both scored (3+ needed). With [memberId], only that member's pairs,
+ * oriented so they're always `memberA`.
+ */
+fun computeTasteSimilarity(reviews: List<Review>, members: List<Member>, memberId: String? = null): TasteSimilarity {
+    val pairs = computeMemberPairSimilarities(reviews, members)
+    val scoped = if (memberId == null) pairs
+    else pairs.filter { it.memberA.id == memberId || it.memberB.id == memberId }.map { it.orientedTo(memberId) }
+    if (scoped.isEmpty()) return TasteSimilarity(null, null)
+    val sorted = scoped.sortedByDescending { it.similarityPercent }
     return TasteSimilarity(sorted.first(), sorted.last())
 }
 
@@ -358,3 +376,23 @@ fun computeTmdbDeviation(reviews: List<Review>): ExternalDeviation {
         clubRatedLower = entries.takeLast(5).filter { it.deviation < 0 }.sortedBy { it.deviation },
     )
 }
+
+// --- Picks -------------------------------------------------------------------
+
+/**
+ * Ranks members by how well the club scored the works they added, with each
+ * member's best and worst pick. Works with no recorded adder, or added by
+ * someone who has since left, are skipped.
+ */
+fun computePickerLeaderboard(reviews: List<Review>, members: List<Member>): List<PickerLeaderboardEntry> =
+    members.mapNotNull { member ->
+        val picks = reviews.filter { it.work.addedByUserId == member.id }.sortedByDescending { it.avg }
+        if (picks.isEmpty()) return@mapNotNull null
+        PickerLeaderboardEntry(
+            member = member,
+            averageScore = picks.map { it.avg }.average().round2(),
+            pickCount = picks.size,
+            best = WorkStat(picks.first().work, picks.first().avg.round2()),
+            worst = WorkStat(picks.last().work, picks.last().avg.round2()),
+        )
+    }.sortedByDescending { it.averageScore }

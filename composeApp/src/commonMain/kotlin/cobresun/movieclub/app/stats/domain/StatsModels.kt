@@ -101,3 +101,13 @@ data class GenreWatchCounts(val mostWatched: List<CategoryCount>, val leastWatch
 
 /** The best-scored work of one review year (UTC). */
 data class YearBest(val year: Int, val work: Work, val average: Double, val workCount: Int)
+
+/** How well the club scored the works one member added (web "Who Picks Best?"). */
+data class PickerLeaderboardEntry(
+    val member: Member,
+    /** Mean club average across the works this member added. */
+    val averageScore: Double,
+    val pickCount: Int,
+    val best: WorkStat,
+    val worst: WorkStat,
+)
