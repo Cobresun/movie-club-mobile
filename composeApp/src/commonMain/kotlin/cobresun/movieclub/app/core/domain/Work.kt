@@ -95,6 +95,10 @@ sealed interface WorkDetails {
         val directorImageUrls: Map<String, String> = emptyMap(),
         /** Production company names (TMDB `production_companies`), for the Studio filter. */
         val productionCompanies: List<String> = emptyList(),
+        /** The TMDB collection (a series of sequels and prequels) it belongs to, by id (web #669). */
+        val collectionId: String? = null,
+        /** ISO 639-1 original language ("en"), a gentle Score Assist similarity nudge. */
+        val originalLanguage: String? = null,
     ) : WorkDetails
 
     data class Book(

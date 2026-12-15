@@ -42,6 +42,7 @@ fun MemberScoredWorkDto.toScoredWork(timeZone: TimeZone = TimeZone.currentSystem
         seriesId = work.tv?.showId,
         stillUrl = work.stillUrl,
         isScoredUnit = work.isScoredUnit,
+        details = work.details,
         score = score,
         clubId = clubId,
         clubName = clubName,

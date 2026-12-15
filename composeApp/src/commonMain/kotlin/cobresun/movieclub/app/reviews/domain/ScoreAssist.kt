@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.domain
 
+import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -28,6 +29,8 @@ data class ScoredWork(
     val stillUrl: String? = null,
     /** False for a TV show scored on its own, which is never compared against episodes. */
     val isScoredUnit: Boolean = true,
+    /** Its metadata, which Score Assist's similarity compares (web #669). */
+    val details: WorkDetails? = null,
 )
 
 /** The user's verdict on the current comparison, relative to the work being scored. */
@@ -36,14 +39,14 @@ enum class ComparisonAnswer { MORE, LESS, SAME, SKIP }
 /**
  * Score Assist: converges on a 0–10 suggestion for a target work by asking the user to
  * compare it with works they've already scored, binary-searching their own scale.
- * Port of web `scoreAssistLogic.ts`; similarity uses genre overlap, and the series for TV.
+ * Port of web `scoreAssistLogic.ts`; similarity is web's per-type scorer ([WorkSimilarity]).
  */
 object ScoreAssist {
     /** The entry point stays hidden until the user has this many comparable scored works. */
     const val MIN_SCORED_WORKS = 5
     const val MAX_COMPARISONS = 5
     private const val CONVERGED_BRACKET_WIDTH = 1.0
-    private const val POSITION_WEIGHT = 0.3
+    private const val POSITION_WEIGHT = 0.2
     private const val RANK_TIEBREAK_WEIGHT = 0.01
 
     data class Target(
@@ -53,6 +56,8 @@ object ScoreAssist {
         val genres: List<String>,
         /** A TV work's show id, so episodes of the same series are compared first. */
         val seriesId: String? = null,
+        /** Its metadata; with it, similarity is web's full per-type scorer. */
+        val details: WorkDetails? = null,
     )
 
     data class Result(val suggestedScore: Double, val kind: Kind) {
@@ -71,6 +76,8 @@ object ScoreAssist {
         val comparisons: Int = 0,
         val pivot: ScoredWork? = null,
         val result: Result? = null,
+        /** Calibrated to [candidates] once per session (IDF over the pool). */
+        val scorer: WorkScorer = WorkSimilarity.scorer(candidates.map { it.details }),
     )
 
     /**
@@ -145,6 +152,11 @@ object ScoreAssist {
      * Genre overlap; for TV, the show the member is watching is the yardstick, so a
      * shared series outweighs it (web `TV_FIELD_WEIGHTS`: series 6 to genre 2).
      */
+    private fun similarity(s: Session, candidate: ScoredWork): Double =
+        if (s.target.details != null && candidate.details != null) s.scorer(s.target.details, candidate.details)
+        else similarity(s.target, candidate)
+
+    /** Without metadata on both sides: genre overlap, and the series for TV. */
     internal fun similarity(target: Target, candidate: ScoredWork): Double {
         val genres = genreOverlap(target.genres, candidate.genres)
         if (target.seriesId == null) return genres
@@ -175,7 +187,7 @@ object ScoreAssist {
             val c = eligible[i]
             val proximity = if (maxScoreDistance == 0.0) 1.0 else 1 - abs(c.score - midpoint) / maxScoreDistance
             val centrality = if (maxRankDistance == 0.0) 1.0 else 1 - abs(i - windowMiddle) / maxRankDistance
-            val combined = similarity(s.target, c) + POSITION_WEIGHT * (proximity + RANK_TIEBREAK_WEIGHT * centrality)
+            val combined = similarity(s, c) + POSITION_WEIGHT * (proximity + RANK_TIEBREAK_WEIGHT * centrality)
             if (combined > bestScore) {
                 best = c
                 bestScore = combined

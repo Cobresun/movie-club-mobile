@@ -96,6 +96,7 @@ internal fun scoreAssistInput(work: Work, scoredWorks: List<ScoredWork>): ScoreA
             else -> emptyList()
         },
         seriesId = tv?.showId,
+        details = work.details,
     )
     val unit = work.type.clubType.config.noun
     val still = work.stillUrl
