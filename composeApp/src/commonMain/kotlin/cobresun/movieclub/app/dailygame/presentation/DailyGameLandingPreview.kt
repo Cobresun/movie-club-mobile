@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +73,14 @@ fun DailyGameLandingPreview(onPlay: (DailyGameMode) -> Unit, modifier: Modifier 
                         selected = mode == selected,
                         onClick = { selected = mode },
                         shape = SegmentedButtonDefaults.itemShape(index, DailyGameMode.entries.size),
+                        // The card is secondaryContainer, the default selected colour: invert the
+                        // chosen mode instead, as web does.
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                            activeContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                            inactiveContainerColor = Color.Transparent,
+                            inactiveContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
                         icon = {},
                         label = { Text(mode.label) },
                     )
