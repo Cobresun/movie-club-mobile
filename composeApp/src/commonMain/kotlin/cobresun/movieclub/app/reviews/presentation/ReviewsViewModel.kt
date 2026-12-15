@@ -165,8 +165,8 @@ class ReviewsViewModel(
             is ReviewsAction.SetReviewedDate -> setReviewedDate(action.workId, action.date)
             is ReviewsAction.DeleteScore -> deleteScore(action.workId)
             is ReviewsAction.RevealScores -> _state.update { it.copy(revealedWorkIds = it.revealedWorkIds + action.workId) }
-            is ReviewsAction.AddComment -> comments.add(action.content, action.spoiler)
-            is ReviewsAction.EditComment -> comments.edit(action.commentId, action.content, action.spoiler)
+            is ReviewsAction.AddComment -> comments.add(action.content, action.spoiler, action.gifId)
+            is ReviewsAction.EditComment -> comments.edit(action.commentId, action.content, action.spoiler, action.gifId)
             is ReviewsAction.DeleteComment -> comments.delete(action.commentId)
             ReviewsAction.GenerateQuestions -> generateQuestions()
             ReviewsAction.GenerateFunFacts -> generateFunFacts()

@@ -232,8 +232,8 @@ fun ReviewDetailSheet(
                     comments = detail.thread.comments,
                     currentUserId = currentUserId,
                     isPosting = detail.thread.isPosting,
-                    onAdd = { text, spoiler -> onAction(ReviewsAction.AddComment(text, spoiler)) },
-                    onEdit = { id, text, spoiler -> onAction(ReviewsAction.EditComment(id, text, spoiler)) },
+                    onAdd = { text, spoiler, gifId -> onAction(ReviewsAction.AddComment(text, spoiler, gifId)) },
+                    onEdit = { id, text, spoiler, gifId -> onAction(ReviewsAction.EditComment(id, text, spoiler, gifId)) },
                     onDelete = { onAction(ReviewsAction.DeleteComment(it)) },
                     onRetry = { onAction(ReviewsAction.RetryComments) },
                 )

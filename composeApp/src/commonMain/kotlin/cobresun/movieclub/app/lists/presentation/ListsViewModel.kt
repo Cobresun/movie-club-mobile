@@ -112,8 +112,8 @@ class ListsViewModel(
                 loadDetail(action.workId)
             }
             ListsAction.CloseDetail -> _state.update { it.copy(detail = null) }
-            is ListsAction.AddComment -> comments.add(action.content, action.spoiler)
-            is ListsAction.EditComment -> comments.edit(action.commentId, action.content, action.spoiler)
+            is ListsAction.AddComment -> comments.add(action.content, action.spoiler, action.gifId)
+            is ListsAction.EditComment -> comments.edit(action.commentId, action.content, action.spoiler, action.gifId)
             is ListsAction.DeleteComment -> comments.delete(action.commentId)
             ListsAction.RetryComments -> comments.retry()
         }

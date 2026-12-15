@@ -57,9 +57,10 @@ internal class CommentThread(
         load(workId)
     }
 
-    fun add(content: String, spoiler: Boolean) {
+    /** A comment is text, a GIF, or both (web #692). */
+    fun add(content: String, spoiler: Boolean, gifId: String? = null) {
         val workId = open()?.first ?: return
-        if (content.isBlank()) return
+        if (content.isBlank() && gifId == null) return
         // Optimistic copy (web does the same), replaced by the refetch.
         val temp = me()?.let {
             ReviewComment(
@@ -72,11 +73,12 @@ internal class CommentThread(
                 createdDate = null,
                 spoiler = spoiler,
                 createdAt = Clock.System.now().toString(),
+                gifId = gifId,
             )
         }
         if (temp != null) updateList(workId) { it + temp } else update(workId) { it.copy(isPosting = true) }
         scope.launch {
-            repository.addComment(clubSlug, workId, content, spoiler)
+            repository.addComment(clubSlug, workId, content, spoiler, gifId)
                 .onSuccess { load(workId) }
                 .onError { error ->
                     temp?.let { t -> updateList(workId) { list -> list.filter { it.id != t.id } } }
@@ -86,10 +88,10 @@ internal class CommentThread(
         }
     }
 
-    fun edit(commentId: String, content: String, spoiler: Boolean) {
-        val (workId, thread) = open() ?: return
-        // An edit replaces the text and the GIF together, so keep the GIF it has.
-        val gifId = (thread.comments as? AsyncResult.Success)?.data?.firstOrNull { it.id == commentId }?.gifId
+    /** Replaces the comment's text and GIF together: a null [gifId] removes its GIF. */
+    fun edit(commentId: String, content: String, spoiler: Boolean, gifId: String?) {
+        val workId = open()?.first ?: return
+        if (content.isBlank() && gifId == null) return
         scope.launch {
             repository.editComment(clubSlug, workId, commentId, content, spoiler, gifId)
                 .onSuccess { load(workId) }

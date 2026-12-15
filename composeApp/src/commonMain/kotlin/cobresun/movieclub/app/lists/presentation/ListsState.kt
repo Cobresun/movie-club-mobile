@@ -166,8 +166,8 @@ sealed interface ListsAction {
 
     data class OpenDetail(val listId: String, val workId: String) : ListsAction
     data object CloseDetail : ListsAction
-    data class AddComment(val content: String, val spoiler: Boolean) : ListsAction
-    data class EditComment(val commentId: String, val content: String, val spoiler: Boolean) : ListsAction
+    data class AddComment(val content: String, val spoiler: Boolean, val gifId: String? = null) : ListsAction
+    data class EditComment(val commentId: String, val content: String, val spoiler: Boolean, val gifId: String? = null) : ListsAction
     data class DeleteComment(val commentId: String) : ListsAction
     data object RetryComments : ListsAction
     /** The card glow ran; clear it so a card scrolled back into view doesn't glow again. */

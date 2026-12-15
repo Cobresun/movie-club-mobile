@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.core.presentation
 
+import coil3.ComponentRegistry
 import coil3.PlatformContext
 import kotlinx.cinterop.ExperimentalForeignApi
 import okio.Path
@@ -21,3 +22,6 @@ actual fun imageDiskCacheDirectory(context: PlatformContext): Path {
     )
     return (requireNotNull(caches?.path) + "/image_cache").toPath()
 }
+
+// Coil decodes a still frame on iOS; `AnimatedImage` animates GIFs with Skia's codec.
+actual fun ComponentRegistry.Builder.addPlatformDecoders() = Unit

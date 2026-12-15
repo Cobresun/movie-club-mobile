@@ -46,6 +46,8 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.ktor.client.okhttp)
+            // Animated GIF/WebP (comment GIFs); iOS animates them with Skia's codec instead.
+            implementation(libs.coil.gif)
         }
 
         commonMain.dependencies {
@@ -107,6 +109,11 @@ buildkonfig {
         // Optional: Google Books works keyless at low rate limits (used by book clubs).
         val googleBooksApiKey = localProperties.getProperty("GOOGLE_BOOKS_API_KEY") ?: ""
         buildConfigField(STRING, "GOOGLE_BOOKS_API_KEY", googleBooksApiKey)
+
+        // Optional: without it the comment box hides its GIF button; GIFs already on
+        // comments still show, since their address is built from the GIPHY id alone.
+        val giphyApiKey = localProperties.getProperty("GIPHY_API_KEY") ?: ""
+        buildConfigField(STRING, "GIPHY_API_KEY", giphyApiKey)
     }
 }
 

@@ -2,6 +2,7 @@ package cobresun.movieclub.app.reviews.data.mappers
 
 import cobresun.movieclub.app.reviews.data.dto.FunFactDto
 import cobresun.movieclub.app.reviews.domain.FunFact
+import cobresun.movieclub.app.reviews.domain.Giphy
 
 import cobresun.movieclub.app.core.data.dto.WorkListItemDto
 import cobresun.movieclub.app.core.data.mappers.parseLocalDate
@@ -123,5 +124,6 @@ fun CommentDto.toReviewComment(timeZone: TimeZone = TimeZone.currentSystemDefaul
         createdDate = parseLocalDate(createdDate, timeZone),
         spoiler = spoiler,
         createdAt = createdDate,
-        gifId = gifId?.takeIf { it.isNotBlank() },
+        // Only an id GIPHY could have issued: the app builds the image address from it.
+        gifId = gifId?.takeIf(Giphy::isValidId),
     )

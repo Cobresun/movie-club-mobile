@@ -25,11 +25,15 @@ class CommentThreadTest {
 
         override suspend fun getComments(clubSlug: String, workId: String) = Result.Success(comments)
         override suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean, gifId: String?): Result<Unit, DataError.Remote> {
+            sent += content to gifId
             pendingAdd?.await()
             return addResult
         }
-        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean, gifId: String?) =
-            Result.Success(Unit)
+        val sent = mutableListOf<Pair<String, String?>>()
+        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean, gifId: String?): Result<Unit, DataError.Remote> {
+            sent += content to gifId
+            return Result.Success(Unit)
+        }
         override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String) = deleteResult
     }
 
@@ -59,6 +63,19 @@ class CommentThreadTest {
         repo.comments = listOf(comment("1"))
         repo.pendingAdd!!.complete(Unit)
         assertEquals(listOf("1"), (h.state.comments as AsyncResult.Success).data.map { it.id })
+    }
+
+    @Test
+    fun aCommentMayBeAGifAloneAndAnEditReplacesItsGif() = runTest(UnconfinedTestDispatcher()) {
+        val repo = FakeRepo(emptyList())
+        val h = Harness(repo, backgroundScope)
+        h.thread.load("w")
+
+        h.thread.add("", spoiler = false, gifId = "abc")
+        h.thread.add("  ", spoiler = false)
+        h.thread.edit("1", "now text", spoiler = false, gifId = null)
+
+        assertEquals(listOf("" to "abc", "now text" to null), repo.sent)
     }
 
     @Test

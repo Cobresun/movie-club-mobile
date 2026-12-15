@@ -323,8 +323,9 @@ sealed interface ReviewsAction {
     data class SetReviewedDate(val workId: String, val date: LocalDate) : ReviewsAction
     data class DeleteScore(val workId: String) : ReviewsAction
     data class RevealScores(val workId: String) : ReviewsAction
-    data class AddComment(val content: String, val spoiler: Boolean) : ReviewsAction
-    data class EditComment(val commentId: String, val content: String, val spoiler: Boolean) : ReviewsAction
+    data class AddComment(val content: String, val spoiler: Boolean, val gifId: String? = null) : ReviewsAction
+    /** Replaces the text and the GIF together: a null [gifId] removes the comment's GIF. */
+    data class EditComment(val commentId: String, val content: String, val spoiler: Boolean, val gifId: String? = null) : ReviewsAction
     data class DeleteComment(val commentId: String) : ReviewsAction
     data object GenerateQuestions : ReviewsAction
     data object GenerateFunFacts : ReviewsAction

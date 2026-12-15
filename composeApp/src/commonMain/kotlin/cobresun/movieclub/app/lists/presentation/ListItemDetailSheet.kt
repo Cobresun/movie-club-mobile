@@ -187,8 +187,8 @@ fun ListItemDetailSheet(
                             comments = detail.thread.comments,
                             currentUserId = currentUserId,
                             isPosting = detail.thread.isPosting,
-                            onAdd = { text, spoiler -> onAction(ListsAction.AddComment(text, spoiler)) },
-                            onEdit = { id, text, spoiler -> onAction(ListsAction.EditComment(id, text, spoiler)) },
+                            onAdd = { text, spoiler, gifId -> onAction(ListsAction.AddComment(text, spoiler, gifId)) },
+                            onEdit = { id, text, spoiler, gifId -> onAction(ListsAction.EditComment(id, text, spoiler, gifId)) },
                             onDelete = { onAction(ListsAction.DeleteComment(it)) },
                             onRetry = { onAction(ListsAction.RetryComments) },
                         )

@@ -73,6 +73,11 @@ import cobresun.movieclub.app.reviews.data.repository.ReviewsRepositoryImpl
 import cobresun.movieclub.app.reviews.domain.ReviewCommentsRepository
 import cobresun.movieclub.app.reviews.domain.ReviewsRepository
 import cobresun.movieclub.app.reviews.presentation.ReviewsViewModel
+import cobresun.movieclub.app.reviews.presentation.GifPickerViewModel
+import cobresun.movieclub.app.reviews.data.network.GiphyDataSource
+import cobresun.movieclub.app.reviews.data.network.KtorGiphyDataSource
+import cobresun.movieclub.app.reviews.data.repository.GifRepositoryImpl
+import cobresun.movieclub.app.reviews.domain.GifRepository
 import cobresun.movieclub.app.reviews.presentation.SharedReviewViewModel
 import cobresun.movieclub.app.search.data.network.KtorSearchDataSource
 import cobresun.movieclub.app.search.data.network.SearchDataSource
@@ -178,6 +183,10 @@ val reviewsModule = module {
         bind<ReviewCommentsRepository>()
     }
     singleOf(::TmdbTvSeasonRepository) { bind<TvSeasonRepository>() }
+    singleOf(::KtorGiphyDataSource) { bind<GiphyDataSource>() }
+    // A lambda: the repository's clock parameter is defaulted.
+    single<GifRepository> { GifRepositoryImpl(get()) }
+    viewModelOf(::GifPickerViewModel)
     viewModelOf(::ReviewsViewModel)
     viewModel { (clubSlug: String, workId: String) -> SharedReviewViewModel(clubSlug, workId, get()) }
 }

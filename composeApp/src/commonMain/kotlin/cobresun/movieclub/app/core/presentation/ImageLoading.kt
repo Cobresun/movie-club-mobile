@@ -1,6 +1,7 @@
 package cobresun.movieclub.app.core.presentation
 
 import androidx.compose.runtime.Composable
+import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.compose.setSingletonImageLoaderFactory
@@ -23,11 +24,15 @@ fun ConfigureImageLoader() {
                     .maxSizeBytes(IMAGE_DISK_CACHE_BYTES)
                     .build()
             }
+            .components { addPlatformDecoders() }
             .build()
     }
 }
 
 private const val IMAGE_DISK_CACHE_BYTES = 300L * 1024 * 1024
+
+/** Decoders beyond Coil's defaults: animated GIF/WebP on Android. */
+expect fun ComponentRegistry.Builder.addPlatformDecoders()
 
 /** A cache directory the OS keeps across launches (not a temp directory). */
 expect fun imageDiskCacheDirectory(context: PlatformContext): Path

@@ -1,5 +1,17 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import cobresun.movieclub.app.core.presentation.components.AnimatedImage
+import cobresun.movieclub.app.reviews.domain.Giphy
+import org.koin.compose.viewmodel.koinViewModel
+
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
@@ -77,8 +89,8 @@ fun CommentsSection(
     comments: AsyncResult<List<ReviewComment>>,
     currentUserId: String?,
     isPosting: Boolean,
-    onAdd: (content: String, spoiler: Boolean) -> Unit,
-    onEdit: (commentId: String, content: String, spoiler: Boolean) -> Unit,
+    onAdd: (content: String, spoiler: Boolean, gifId: String?) -> Unit,
+    onEdit: (commentId: String, content: String, spoiler: Boolean, gifId: String?) -> Unit,
     onDelete: (commentId: String) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -118,13 +130,13 @@ fun CommentsSection(
                 }
                 comments.data.forEach { comment ->
                     key(comment.id) {
-                        val signature = "${comment.userId}\u0000${comment.content}"
+                        val signature = "${comment.userId}\u0000${comment.content}\u0000${comment.gifId}"
                         val entering = remember { !firstLoad && signature !in seen }
                         SideEffect { seen += signature }
                         CommentRow(
                             comment,
                             isMine = comment.userId == currentUserId,
-                            onEdit = { text, spoiler -> onEdit(comment.id, text, spoiler) },
+                            onEdit = { text, spoiler, gifId -> onEdit(comment.id, text, spoiler, gifId) },
                             onDelete = { onDelete(comment.id) },
                             modifier = if (entering) Modifier.fadeUpOnEnter() else Modifier,
                         )
@@ -143,7 +155,7 @@ fun CommentsSection(
 @Composable
 fun CommentsReadOnly(comments: List<ReviewComment>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        comments.forEach { comment -> key(comment.id) { CommentRow(comment, isMine = false, onEdit = { _, _ -> }, onDelete = {}) } }
+        comments.forEach { comment -> key(comment.id) { CommentRow(comment, isMine = false, onEdit = { _, _, _ -> }, onDelete = {}) } }
     }
 }
 
@@ -151,7 +163,7 @@ fun CommentsReadOnly(comments: List<ReviewComment>) {
 private fun CommentRow(
     comment: ReviewComment,
     isMine: Boolean,
-    onEdit: (content: String, spoiler: Boolean) -> Unit,
+    onEdit: (content: String, spoiler: Boolean, gifId: String?) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -201,10 +213,11 @@ private fun CommentRow(
             CommentEditor(
                 initial = comment.content,
                 initialSpoiler = comment.spoiler,
+                initialGifId = comment.gifId,
                 confirmLabel = "Save",
                 onCancel = { editing = false },
-                onSubmit = { text, spoiler ->
-                    onEdit(text, spoiler)
+                onSubmit = { text, spoiler, gifId ->
+                    onEdit(text, spoiler, gifId)
                     editing = false
                 },
             )
@@ -212,32 +225,38 @@ private fun CommentRow(
             // One element for both states so the blur can ease away; hidden text is
             // kept from screen readers too, since they can't see the blur.
             val blur by animateFloatAsState(if (revealed) 0f else 10f, tween(300), label = "spoiler-blur")
-            Box(
+            Column(
                 Modifier
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(enabled = !revealed, onClickLabel = "Reveal spoiler") { revealed = true }
+                    .clickable(enabled = !revealed, onClickLabel = "Reveal spoiler") { revealed = true },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    comment.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .blur(blur.dp)
-                        .then(if (revealed) Modifier else Modifier.clearAndSetSemantics { contentDescription = "Spoiler hidden" }),
-                )
-                if (!revealed) {
-                    // Blur isn't available on older Android, so a scrim always covers the text.
-                    Row(
-                        Modifier
-                            .matchParentSize()
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Spoiler, tap to reveal", style = MaterialTheme.typography.labelMedium)
+                if (comment.content.isNotBlank()) {
+                    Box {
+                        Text(
+                            comment.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .blur(blur.dp)
+                                .then(if (revealed) Modifier else Modifier.clearAndSetSemantics { contentDescription = "Spoiler hidden" }),
+                        )
+                        if (!revealed) {
+                            // Blur isn't available on older Android, so a scrim always covers the text.
+                            Row(
+                                Modifier
+                                    .matchParentSize()
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Spoiler, tap to reveal", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
+                comment.gifId?.let { CommentGif(it, hidden = !revealed) }
             }
         }
     }
@@ -255,17 +274,18 @@ private fun CommentRow(
 }
 
 @Composable
-private fun CommentComposer(isPosting: Boolean, onSubmit: (String, Boolean) -> Unit) {
+private fun CommentComposer(isPosting: Boolean, onSubmit: (String, Boolean, String?) -> Unit) {
     var resetKey by remember { mutableIntStateOf(0) }
     key(resetKey) {
         CommentEditor(
             initial = "",
             initialSpoiler = false,
+            initialGifId = null,
             confirmLabel = null,
             isPosting = isPosting,
             onCancel = null,
-            onSubmit = { text, spoiler ->
-                onSubmit(text, spoiler)
+            onSubmit = { text, spoiler, gifId ->
+                onSubmit(text, spoiler, gifId)
                 resetKey++
             },
         )
@@ -276,14 +296,19 @@ private fun CommentComposer(isPosting: Boolean, onSubmit: (String, Boolean) -> U
 private fun CommentEditor(
     initial: String,
     initialSpoiler: Boolean,
+    initialGifId: String?,
     confirmLabel: String?,
     onCancel: (() -> Unit)?,
-    onSubmit: (String, Boolean) -> Unit,
+    onSubmit: (String, Boolean, String?) -> Unit,
     isPosting: Boolean = false,
 ) {
     var text by remember { mutableStateOf(initial) }
     var spoiler by remember { mutableStateOf(initialSpoiler) }
-    val canSend = text.isNotBlank() && text.length <= MAX_COMMENT && !isPosting
+    var gifId by remember { mutableStateOf(initialGifId) }
+    var picking by remember { mutableStateOf(false) }
+    val gifs = koinViewModel<GifPickerViewModel>()
+    // A comment is text, a GIF, or both (web `hasTextOrGif`).
+    val canSend = (text.isNotBlank() || gifId != null) && text.length <= MAX_COMMENT && !isPosting
     // Focusing only scrolls the field itself into view; bring the whole editor in so
     // Spoiler and Send aren't left under the keyboard.
     val bringIntoView = remember { BringIntoViewRequester() }
@@ -311,9 +336,29 @@ private fun CommentEditor(
             minLines = if (confirmLabel == null) 1 else 3,
             maxLines = 6,
         )
+        gifId?.let { id ->
+            Box(Modifier.padding(top = 8.dp)) {
+                CommentGif(id, hidden = false)
+                Surface(
+                    onClick = { gifId = null },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Close, contentDescription = "Remove GIF", modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = spoiler, onCheckedChange = { spoiler = it })
             Text("Spoiler", style = MaterialTheme.typography.bodySmall)
+            if (gifs.isAvailable) {
+                Spacer(Modifier.width(8.dp))
+                GifButton(active = picking) { picking = true }
+            }
             Spacer(Modifier.width(12.dp))
             Text(
                 "${text.length}/$MAX_COMMENT",
@@ -323,13 +368,13 @@ private fun CommentEditor(
             )
             if (onCancel != null) TextButton(onClick = onCancel) { Text("Cancel") }
             if (confirmLabel != null) {
-                FilledTonalButton(onClick = { onSubmit(text.trim(), spoiler) }, enabled = canSend) { Text(confirmLabel) }
+                FilledTonalButton(onClick = { onSubmit(text.trim(), spoiler, gifId) }, enabled = canSend) { Text(confirmLabel) }
             } else if (isPosting) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
             } else {
-                IconButton(onClick = { onSubmit(text.trim(), spoiler) }, enabled = canSend) {
+                IconButton(onClick = { onSubmit(text.trim(), spoiler, gifId) }, enabled = canSend) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
                         contentDescription = "Send comment",
@@ -339,4 +384,68 @@ private fun CommentEditor(
             }
         }
     }
+    if (picking) {
+        GifPickerSheet(
+            viewModel = gifs,
+            onSelect = { gifId = it },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+/** Web's small bordered "GIF" toggle beside Spoiler, at a full touch target. */
+@Composable
+private fun GifButton(active: Boolean, onClick: () -> Unit) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClickLabel = "Add a GIF", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "GIF",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            modifier = Modifier
+                .border(1.dp, color, MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = 6.dp, vertical = 1.dp)
+                .semantics { contentDescription = "Add a GIF" },
+        )
+    }
+}
+
+/**
+ * A comment's GIF (web `CommentGif`): GIPHY's 200px-tall rendition at a fixed height, so a
+ * GIF that loads after the thread has scrolled doesn't push the newest comment away. A
+ * hidden spoiler's GIF isn't loaded at all, since a blur still shows what it is.
+ */
+@Composable
+internal fun CommentGif(gifId: String, hidden: Boolean) {
+    if (hidden) {
+        Row(
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text("Hidden GIF", style = MaterialTheme.typography.labelSmall)
+        }
+        return
+    }
+    AnimatedImage(
+        url = Giphy.imageUrl(gifId, Giphy.Rendition.FIXED_HEIGHT),
+        contentDescription = "GIF",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .height(160.dp)
+            .widthIn(min = 96.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    )
 }
