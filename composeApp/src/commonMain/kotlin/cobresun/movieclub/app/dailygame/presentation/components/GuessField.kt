@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -67,9 +68,16 @@ fun GuessField(
     onPick: (DailyGameWork) -> Unit,
     onHint: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The field took focus or its matches appeared: room is needed above the keyboard. */
+    onActive: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(query, pool) { searchPool(query, pool) }
+    var focused by remember { mutableStateOf(false) }
+    val hasMatches = matches.isNotEmpty()
+    LaunchedEffect(focused, hasMatches) {
+        if (focused) onActive()
+    }
     val reduced = rememberReducedMotion()
     val shakeOffset = remember { Animatable(0f) }
     LaunchedEffect(shake) {
@@ -115,6 +123,7 @@ fun GuessField(
                 keyboardActions = KeyboardActions(onSearch = { matches.firstOrNull()?.let(::pick) }),
                 modifier = Modifier
                     .weight(1f)
+                    .onFocusChanged { focused = it.isFocused }
                     .graphicsLayer { translationX = shakeOffset.value * density },
             )
             FilledTonalButton(

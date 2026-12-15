@@ -50,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -84,12 +85,15 @@ import cobresun.movieclub.app.dailygame.presentation.components.Arrival
 import cobresun.movieclub.app.dailygame.presentation.components.ArchiveSheet
 import cobresun.movieclub.app.dailygame.presentation.components.DailyGameSkeleton
 import cobresun.movieclub.app.dailygame.presentation.components.GuessField
+import cobresun.movieclub.app.core.presentation.rememberReducedMotion
 import cobresun.movieclub.app.dailygame.presentation.components.GuessRow
 import cobresun.movieclub.app.dailygame.presentation.components.HowToPlaySheet
 import cobresun.movieclub.app.dailygame.presentation.components.ResultCard
 import cobresun.movieclub.app.dailygame.presentation.components.StartClubCard
 import cobresun.movieclub.app.dailygame.presentation.components.countSummary
 import cobresun.movieclub.app.dailygame.presentation.components.streakLine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -186,6 +190,8 @@ fun DailyGameScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         val listState = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        val reduced = rememberReducedMotion()
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -217,6 +223,15 @@ fun DailyGameScreen(
                     onArchive = { showArchive = true },
                     onOpen = onOpen,
                     onStartClub = onStartClub,
+                    onFieldActive = {
+                        // Lift the guess field to the top so its matches clear the keyboard.
+                        scope.launch {
+                            delay(KEYBOARD_SETTLE_MILLIS)
+                            val index = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "input" }?.index
+                                ?: return@launch
+                            if (reduced) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+                        }
+                    },
                 )
             }
         }
@@ -301,6 +316,9 @@ private fun PuzzleError(state: DailyGameState, onArchive: () -> Unit, onRetry: (
     }
 }
 
+/** Long enough for the keyboard to finish rising, so the list knows its final height. */
+private const val KEYBOARD_SETTLE_MILLIS = 300L
+
 private fun LazyListScope.board(
     state: DailyGameState,
     board: DailyGameBoard,
@@ -310,6 +328,7 @@ private fun LazyListScope.board(
     onArchive: () -> Unit,
     onOpen: (DailyGameMode, LocalDate?) -> Unit,
     onStartClub: () -> Unit,
+    onFieldActive: () -> Unit,
 ) {
     val mode = state.mode
     val finishedNow = board.finished && !state.finishedOnArrival
@@ -336,6 +355,7 @@ private fun LazyListScope.board(
                     shake = state.shake,
                     onPick = { onAction(DailyGameAction.Guess(it)) },
                     onHint = { onAction(DailyGameAction.TakeHint) },
+                    onActive = onFieldActive,
                 )
                 state.notice?.let {
                     Text(
