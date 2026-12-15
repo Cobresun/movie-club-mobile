@@ -63,11 +63,6 @@ class KtorMemberDataSource(
         apiCall { httpClient.put("$BASE_URL/api/member/name") { setBody(NameRequestDto(name)) } }
 
     override suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): Result<Unit, ApiError> {
-        val extension = when (mimeType) {
-            "image/png" -> "png"
-            "image/heic" -> "heic"
-            else -> "jpg"
-        }
         return apiCall {
             httpClient.post("$BASE_URL/api/member/avatar") {
                 // The default request sets JSON; the multipart body supplies its own boundary type.
@@ -82,7 +77,7 @@ class KtorMemberDataSource(
                                     append(HttpHeaders.ContentType, mimeType)
                                     append(
                                         HttpHeaders.ContentDisposition,
-                                        "filename=\"avatar.$extension\""
+                                        "filename=\"${avatarFileName(mimeType)}\""
                                     )
                                 }
                             )
@@ -109,3 +104,11 @@ class KtorMemberDataSource(
 
 @Serializable
 private data class SessionUserDto(val user: MemberDto? = null)
+
+/** The upload's file name, with the extension its [mimeType] implies. */
+internal fun avatarFileName(mimeType: String): String = "avatar." + when (mimeType) {
+    "image/webp" -> "webp"
+    "image/png" -> "png"
+    "image/heic" -> "heic"
+    else -> "jpg"
+}

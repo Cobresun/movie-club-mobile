@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -55,7 +56,8 @@ import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.member.domain.AvatarCrop
 import cobresun.movieclub.app.member.domain.CropRect
 import cobresun.movieclub.app.member.domain.ImageSize
-import cobresun.movieclub.app.core.presentation.platform.encodeToJpeg
+import cobresun.movieclub.app.core.presentation.platform.EncodedImage
+import cobresun.movieclub.app.core.presentation.platform.encodeAvatar
 import kotlin.math.roundToInt
 
 /**
@@ -67,8 +69,8 @@ import kotlin.math.roundToInt
 fun PhotoCropSheet(
     image: ImageBitmap,
     onCancel: () -> Unit,
-    /** JPEG bytes of the square avatar, or null when it couldn't be encoded. */
-    onSave: (ByteArray?) -> Unit,
+    /** The encoded square avatar, or null when it couldn't be encoded. */
+    onSave: (EncodedImage?) -> Unit,
 ) {
     val size = remember(image) { ImageSize(image.width, image.height) }
     var crop by remember(image) { mutableStateOf(AvatarCrop.centered(size)) }
@@ -167,13 +169,16 @@ fun PhotoCropSheet(
     }
 }
 
-/** The [rect] of [image], scaled to the uploaded avatar's size and encoded as JPEG. */
-private fun exportCrop(image: ImageBitmap, rect: CropRect): ByteArray {
+/** The [rect] of [image], scaled to the uploaded avatar's size and encoded like web (WebP 0.9). */
+private fun exportCrop(image: ImageBitmap, rect: CropRect): EncodedImage {
     val side = AvatarCrop.AVATAR_SIZE
     val out = ImageBitmap(side, side)
     val canvas = GraphicsCanvas(out)
-    // JPEG has no transparency: transparent photos sit on black, like the preview.
-    canvas.drawRect(Rect(0f, 0f, side.toFloat(), side.toFloat()), Paint().apply { color = Color.Black })
+    // Start fully transparent (web clearRect) so a transparent photo stays transparent.
+    canvas.drawRect(
+        Rect(0f, 0f, side.toFloat(), side.toFloat()),
+        Paint().apply { color = Color.Transparent; blendMode = BlendMode.Clear },
+    )
     canvas.drawImageRect(
         image,
         srcOffset = IntOffset(rect.x.roundToInt(), rect.y.roundToInt()),
@@ -182,5 +187,5 @@ private fun exportCrop(image: ImageBitmap, rect: CropRect): ByteArray {
         dstSize = IntSize(side, side),
         paint = Paint().apply { filterQuality = FilterQuality.High },
     )
-    return out.encodeToJpeg(90)
+    return out.encodeAvatar(quality = 90)
 }

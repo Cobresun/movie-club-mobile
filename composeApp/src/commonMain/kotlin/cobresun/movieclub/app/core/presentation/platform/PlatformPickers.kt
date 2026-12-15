@@ -17,11 +17,20 @@ expect fun rememberImageShareSheet(): (png: ByteArray, fileName: String, title: 
 /** Encodes a rendered image (e.g. a captured graphics layer) as PNG bytes. */
 expect fun ImageBitmap.encodeToPng(): ByteArray
 
-/** Encodes an image as JPEG bytes ([quality] 0–100), e.g. a cropped avatar. */
-expect fun ImageBitmap.encodeToJpeg(quality: Int): ByteArray
+/** Encoded image bytes and their MIME type. */
+class EncodedImage(val bytes: ByteArray, val mimeType: String)
 
-/** A picked image, upright, re-encoded as JPEG and downscaled to [MAX_AVATAR_DIMENSION]. */
-class PickedImage(val bytes: ByteArray, val mimeType: String = "image/jpeg")
+/**
+ * Encodes a cropped avatar like web `exportCrop`: WebP at [quality] (0–100), which
+ * keeps a transparent background transparent, or PNG where WebP can't be encoded.
+ */
+expect fun ImageBitmap.encodeAvatar(quality: Int): EncodedImage
+
+/**
+ * A picked image, upright and downscaled to [MAX_AVATAR_DIMENSION]: PNG when it
+ * has transparency, so the crop step still sees it, otherwise JPEG.
+ */
+class PickedImage(val bytes: ByteArray, val mimeType: String)
 
 /**
  * Returns a launcher that opens the system photo picker. [onPicked] receives

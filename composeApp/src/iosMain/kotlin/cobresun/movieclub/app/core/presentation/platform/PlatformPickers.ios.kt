@@ -8,6 +8,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageGetAlphaInfo
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import androidx.compose.ui.graphics.ImageBitmap
@@ -31,6 +33,7 @@ import platform.UIKit.UIGraphicsEndImageContext
 import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
+import platform.UIKit.UIImagePNGRepresentation
 import platform.UIKit.UIViewController
 import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
@@ -69,9 +72,12 @@ actual fun ImageBitmap.encodeToPng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes
         ?: error("The image could not be encoded as PNG")
 
-actual fun ImageBitmap.encodeToJpeg(quality: Int): ByteArray =
-    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, quality)?.bytes
-        ?: error("The image could not be encoded as JPEG")
+actual fun ImageBitmap.encodeAvatar(quality: Int): EncodedImage {
+    val image = Image.makeFromBitmap(asSkiaBitmap())
+    image.encodeToData(EncodedImageFormat.WEBP, quality)?.bytes?.let { return EncodedImage(it, "image/webp") }
+    val png = image.encodeToData(EncodedImageFormat.PNG)?.bytes ?: error("The image could not be encoded")
+    return EncodedImage(png, "image/png")
+}
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun ByteArray.toNSData(): NSData = usePinned {
@@ -106,17 +112,28 @@ private fun NSData.toByteArray(): ByteArray {
     return result
 }
 
+/** Upright and downscaled; PNG when the photo has transparency, otherwise JPEG. */
 @OptIn(ExperimentalForeignApi::class)
-private fun downscaledJpeg(data: NSData): ByteArray? {
+private fun downscaled(data: NSData): PickedImage? {
     val image = UIImage(data = data)
     val (w, h) = image.size.useContents { width to height }
     if (w <= 0.0 || h <= 0.0) return null
+    val hasAlpha = when (CGImageGetAlphaInfo(image.CGImage)) {
+        CGImageAlphaInfo.kCGImageAlphaNone,
+        CGImageAlphaInfo.kCGImageAlphaNoneSkipFirst,
+        CGImageAlphaInfo.kCGImageAlphaNoneSkipLast -> false
+        else -> image.CGImage != null
+    }
     val scale = minOf(1.0, MAX_AVATAR_DIMENSION / maxOf(w, h))
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(w * scale, h * scale), true, 1.0)
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(w * scale, h * scale), !hasAlpha, 1.0)
     image.drawInRect(CGRectMake(0.0, 0.0, w * scale, h * scale))
-    val resized = UIGraphicsGetImageFromCurrentImageContext()
+    val resized = UIGraphicsGetImageFromCurrentImageContext() ?: image
     UIGraphicsEndImageContext()
-    return UIImageJPEGRepresentation(resized ?: image, 0.85)?.toByteArray()
+    return if (hasAlpha) {
+        UIImagePNGRepresentation(resized)?.toByteArray()?.let { PickedImage(it, "image/png") }
+    } else {
+        UIImageJPEGRepresentation(resized, 0.85)?.toByteArray()?.let { PickedImage(it, "image/jpeg") }
+    }
 }
 
 private class PickerDelegate(
@@ -130,9 +147,9 @@ private class PickerDelegate(
             return
         }
         result.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data, _ ->
-            val bytes = data?.let { downscaledJpeg(it) }
+            val image = data?.let { downscaled(it) }
             dispatch_async(dispatch_get_main_queue()) {
-                onPicked(bytes?.let { PickedImage(it) })
+                onPicked(image)
             }
         }
     }

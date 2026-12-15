@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,8 +72,17 @@ actual fun rememberImageShareSheet(): (png: ByteArray, fileName: String, title: 
 actual fun ImageBitmap.encodeToPng(): ByteArray =
     ByteArrayOutputStream().also { asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
-actual fun ImageBitmap.encodeToJpeg(quality: Int): ByteArray =
-    ByteArrayOutputStream().also { asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+actual fun ImageBitmap.encodeAvatar(quality: Int): EncodedImage {
+    val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        // Before API 30 WEBP is lossy below quality 100; it keeps alpha either way.
+        @Suppress("DEPRECATION")
+        Bitmap.CompressFormat.WEBP
+    }
+    val bytes = ByteArrayOutputStream().also { asAndroidBitmap().compress(format, quality, it) }.toByteArray()
+    return EncodedImage(bytes, "image/webp")
+}
 
 /** inSampleSize only halves, so finish the downscale exactly. */
 private fun Bitmap.fitWithin(maxSide: Double): Bitmap {
@@ -122,9 +132,15 @@ actual fun rememberImagePicker(onPicked: (PickedImage?) -> Unit): () -> Unit {
                     val orientation = resolver.openInputStream(uri)?.use {
                         ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
                     } ?: ExifInterface.ORIENTATION_NORMAL
+                    val upright = bitmap.fitWithin(MAX_AVATAR_DIMENSION).uprightFor(orientation)
                     val out = ByteArrayOutputStream()
-                    bitmap.fitWithin(MAX_AVATAR_DIMENSION).uprightFor(orientation).compress(Bitmap.CompressFormat.JPEG, 85, out)
-                    PickedImage(out.toByteArray())
+                    if (upright.hasAlpha()) {
+                        upright.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        PickedImage(out.toByteArray(), "image/png")
+                    } else {
+                        upright.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                        PickedImage(out.toByteArray(), "image/jpeg")
+                    }
                 }.getOrNull()
             }
             onPicked(image)

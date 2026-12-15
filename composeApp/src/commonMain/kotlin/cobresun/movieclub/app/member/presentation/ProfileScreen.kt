@@ -157,9 +157,9 @@ fun ProfileScreenRoot(
         PhotoCropSheet(
             image = image,
             onCancel = { photoToCrop = null },
-            onSave = { jpeg ->
+            onSave = { avatar ->
                 photoToCrop = null
-                if (jpeg != null) viewModel.onAction(ProfileAction.OnAvatarPicked(jpeg, "image/jpeg"))
+                if (avatar != null) viewModel.onAction(ProfileAction.OnAvatarPicked(avatar.bytes, avatar.mimeType))
                 else viewModel.onAction(ProfileAction.OnPhotoFailed("Couldn't prepare that photo"))
             },
         )
