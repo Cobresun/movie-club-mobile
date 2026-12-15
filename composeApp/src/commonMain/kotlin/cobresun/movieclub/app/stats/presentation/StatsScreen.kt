@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.stats.presentation
 
+import cobresun.movieclub.app.core.domain.config
 import cobresun.movieclub.app.stats.domain.computeTopActors
 import cobresun.movieclub.app.stats.domain.PersonStat
 import kotlinx.coroutines.withContext
@@ -98,7 +99,7 @@ internal fun StatsContent(
     val reviews = data.reviews
     val members = data.members
     val type = state.clubType
-    val noun = if (type == ClubType.MOVIE) "movie" else "book"
+    val noun = type.config.noun
     if (reviews.isEmpty()) {
         // Scrollable so pull-to-refresh still works on the empty state.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -150,10 +151,12 @@ internal fun StatsContent(
         item("records") { ClubRecordsCard(m) }
         item("scores") { ScoresCard(m, members) }
         item("activity") { ActivityCard(m, type) }
-        item("categories") { GenresCard(m, reviews, members, type) }
-        item("people") { PeopleCard(m, type, actors) }
+        // A TV club gets the score-based cards only: the rest read movie or book metadata (web #542).
+        if (type != ClubType.TV) item("categories") { GenresCard(m, reviews, members, type) }
+        if (type != ClubType.TV) item("people") { PeopleCard(m, type, actors) }
         if (members.size > 1) item("reviewers") { ReviewerLeaderboardCard(m, members) }
-        if (members.size > 1) item("pickers") { PickerLeaderboardCard(m, type) }
+        // No Who Picks Best in a TV club: a show is added once, its episodes never are.
+        if (members.size > 1 && type != ClubType.TV) item("pickers") { PickerLeaderboardCard(m, type) }
         if (members.size > 2) item("taste") { TasteSimilarityCard(m, members, currentUserId) }
         if (members.size > 1) item("outliers") { MemberOutliersCard(m, members, type) }
         item("consensus") { ConsensusCard(m, members) }

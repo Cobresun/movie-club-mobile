@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.stats.presentation
 
+import cobresun.movieclub.app.core.domain.config
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,8 @@ internal fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n
 
 internal fun Member.firstName() = name.trim().substringBefore(' ').ifBlank { name }
 
-internal fun nouns(type: ClubType) = if (type == ClubType.BOOK) "book" to "Books" else "movie" to "Movies"
+/** "movie" to "Movies", "book" to "Books", "episode" to "Episodes". */
+internal fun nouns(type: ClubType) = type.config.noun to type.config.stats.pluralNoun
 
 /** Picks [picked] when it's still offered, else the first option (web's tab fallback). */
 internal fun <T> List<Pair<T, String>>.pick(picked: T): T = if (any { it.first == picked }) picked else first().first

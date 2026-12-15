@@ -29,7 +29,8 @@ private const val MAX_OUTLIERS_PER_MEMBER = 5
 
 /** Works that count toward statistics: at least one member has scored them. */
 fun scoredReviews(reviews: List<Review>): List<Review> =
-    reviews.filter { it.scores.isNotEmpty() && it.average != null }
+    // A TV club counts episodes: a show scored on its own isn't another one (web `isScoredUnit`).
+    reviews.filter { it.work.isScoredUnit && it.scores.isNotEmpty() && it.average != null }
 
 internal fun Double.round2(): Double = (this * 100).roundToInt() / 100.0
 

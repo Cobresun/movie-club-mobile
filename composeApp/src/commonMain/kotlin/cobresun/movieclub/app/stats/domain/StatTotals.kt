@@ -25,13 +25,15 @@ enum class SecondaryTotal(
 }
 
 /**
- * The secondary total per club type. A new club type without a figure to add
- * up (web TV clubs) maps to null, and shows the count alone.
+ * The secondary total per club type. A club type without a figure to add
+ * up (TV clubs) maps to null, and shows the count alone.
  */
 val ClubType.secondaryTotal: SecondaryTotal?
     get() = when (this) {
         ClubType.MOVIE -> SecondaryTotal.WATCH_TIME
         ClubType.BOOK -> SecondaryTotal.PAGES_READ
+        // Episodes have no total worth adding up beside their count (web #542).
+        ClubType.TV -> null
     }
 
 /** The year before, for "3 more than 2025 (12)". */

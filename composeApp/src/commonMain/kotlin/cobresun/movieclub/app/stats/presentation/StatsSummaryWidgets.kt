@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.presentation.components.Poster
 import cobresun.movieclub.app.stats.domain.SecondaryTotal
+import cobresun.movieclub.app.core.domain.config
+import androidx.compose.material.icons.outlined.LiveTv
 import cobresun.movieclub.app.stats.domain.StatTotals
 import cobresun.movieclub.app.stats.domain.TotalsRow
 import cobresun.movieclub.app.stats.domain.comparisonText
@@ -124,13 +126,11 @@ private fun TotalsTiles(row: TotalsRow, clubType: ClubType) {
 private fun ClubType.countIcon(): ImageVector = when (this) {
     ClubType.MOVIE -> Icons.Outlined.Movie
     ClubType.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
+    ClubType.TV -> Icons.Outlined.LiveTv
 }
 
 /** Web `clubTypeStats(type).countLabel`. */
-private fun ClubType.countLabel(): String = when (this) {
-    ClubType.MOVIE -> "movies watched"
-    ClubType.BOOK -> "books read"
-}
+private fun ClubType.countLabel(): String = config.stats.countLabel
 
 @Composable
 private fun SummaryTile(
@@ -194,7 +194,7 @@ private fun RecordTile(label: String, stat: WorkStat, value: String, color: Colo
 /** Shown above the widgets while there's too little data for most of them to say much. */
 @Composable
 fun FewReviewsHint(count: Int, clubType: ClubType) {
-    val noun = if (clubType == ClubType.MOVIE) "movie" else "book"
+    val noun = clubType.config.noun
     Row(
         Modifier
             .fillMaxWidth()

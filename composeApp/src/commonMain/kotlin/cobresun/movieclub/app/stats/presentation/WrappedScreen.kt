@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.stats.presentation
 
+import cobresun.movieclub.app.core.domain.config
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -133,7 +134,7 @@ fun WrappedScreen(
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
-                val noun = if (state.clubType == ClubType.BOOK) "book" else "movie"
+                val noun = state.clubType.config.noun
                 when (val content = state.content) {
                     is AsyncResult.Loading -> ShimmerBox(
                         Modifier.align(Alignment.Center).padding(top = 32.dp).widthIn(max = 360.dp).fillMaxWidth().aspectRatio(9f / 16f),

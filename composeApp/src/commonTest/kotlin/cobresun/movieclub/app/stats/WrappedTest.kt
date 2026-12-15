@@ -195,6 +195,16 @@ class WrappedTest {
         )
     }
 
+    @Test fun tvDeckHasScoreCardsOnly() {
+        val works = (1..6).map { i -> movie("$i", mapOf("a" to i.toDouble(), "b" to (10 - i).toDouble(), "c" to 5.0), runtime = 100) }
+        val cards = deck(works, type = ClubType.TV)
+        assertEquals(
+            listOf("intro", "top-picks", "bottom-picks", "most-divisive", "hot-takes", "taste-twins", "closest-matches"),
+            cards.map { it.id },
+        )
+        assertEquals("episodes watched", (cards.first().content as WrappedCardContent.Intro).countLabel)
+    }
+
     @Test fun bookDeckUsesPagesAndAuthors() {
         val works = listOf(
             book("1", mapOf("a" to 8.0, "b" to 4.0), pages = 300, authors = listOf("Le Guin")),

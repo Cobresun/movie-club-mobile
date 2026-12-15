@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.stats.domain
 
+import cobresun.movieclub.app.core.domain.config
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.member.domain.Member
@@ -114,8 +115,9 @@ private const val MIN_PERSON_WORKS = 2
 /** With one work, "how many hours?" is just that work's runtime. */
 private const val MIN_WORKS_FOR_VOLUME_TRIVIA = 2
 
-private fun countNoun(type: ClubType): String = if (type == ClubType.BOOK) "books" else "movies"
-private fun singularNoun(type: ClubType): String = if (type == ClubType.BOOK) "book" else "movie"
+/** "movies", "books", "episodes" (web `clubTypeStats(type).pluralNoun`). */
+private fun countNoun(type: ClubType): String = type.config.stats.pluralNoun.lowercase()
+private fun singularNoun(type: ClubType): String = type.config.noun
 
 private fun minutesWatched(ctx: WrappedContext): Int =
     ctx.movies.sumOf { (it.work.details as WorkDetails.Movie).runtimeMinutes ?: 0 }
@@ -132,7 +134,7 @@ private fun triviaDef(
 ) = CardDef(key, label, tone) { ctx ->
     listOfNotNull(trivia(ctx, "${ctx.year}-$key")?.let { WrappedCardContent.Trivia(it) })
 }
-private fun countLabel(type: ClubType): String = if (type == ClubType.BOOK) "books read" else "movies watched"
+private fun countLabel(type: ClubType): String = type.config.stats.countLabel
 
 /** JavaScript's `toFixed(1)`: always one decimal place ("7.0", "-2.5"). */
 fun Double.toFixed1(): String {

@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.stats
 
+import cobresun.movieclub.app.stats.domain.secondaryTotal
+import cobresun.movieclub.app.core.domain.ClubType
+import cobresun.movieclub.app.core.domain.TvLevel
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
@@ -63,6 +66,13 @@ class StatsComputersTest {
             ms,
             ms.values.takeIf { it.isNotEmpty() }?.map { it.value }?.average(),
         )
+    }
+
+    @Test fun scoredReviewsCountEpisodesNotShows() {
+        val tv = { level: TvLevel -> WorkDetails.Tv(level, "100", "Show", 1.takeIf { level == TvLevel.EPISODE }, 1.takeIf { level == TvLevel.EPISODE }, "T", null, null, null, null, null, null, emptyList(), emptyList(), emptyList(), emptyList(), null, null, emptyList(), null) }
+        val list = listOf(review("show", mapOf("a" to 8.0), "2025-01-15T12:00:00Z", tv(TvLevel.SHOW), WorkType.TV), review("ep", mapOf("a" to 7.0), "2025-01-15T12:00:00Z", tv(TvLevel.EPISODE), WorkType.TV))
+        assertEquals(listOf("ep"), scoredReviews(list).map { it.work.id })
+        assertEquals(null, ClubType.TV.secondaryTotal)
     }
 
     @Test fun scoredReviewsDropsUnscored() {
