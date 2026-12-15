@@ -45,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -212,8 +211,10 @@ internal fun TvReviewsList(
                         onReveal = { onAction(ReviewsAction.RevealScores(ReviewTree.seasonRevealKey(show.showId, selected.seasonNumber))) },
                     )
                     if (rows.isEmpty()) {
+                        // A season TMDB lists with no episodes yet (announced) shows its summary alone.
                         when (listing) {
                             is AsyncResult.Error -> Note("Couldn't load this season's episodes.")
+                            is AsyncResult.Success -> Unit
                             else -> Note("Loading episodes…")
                         }
                     }
@@ -360,10 +361,14 @@ private fun ShowHeader(
                 if (state.currentUserId != null) {
                     RatePill(ownShowScore?.value, show.title, onRate)
                 }
-                TextButton(onClick = onDetails, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Details")
+                // Icon only, as on web's phone layout: "Details" wraps beside a set score.
+                IconButton(onClick = onDetails) {
+                    Icon(
+                        Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = "${show.title} details",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
