@@ -80,17 +80,22 @@ private fun ByteArray.toNSData(): NSData = usePinned {
 
 @OptIn(ExperimentalForeignApi::class)
 private fun presentShareSheet(items: List<Any>) {
+    val presenter = topViewController() ?: return
+    val view = presenter.view
     val controller = UIActivityViewController(activityItems = items, applicationActivities = null)
-    val presenter = topViewController()
     // iPad presents share sheets as popovers, which need an anchor.
-    presenter?.view?.let { view ->
-        controller.popoverPresentationController?.sourceView = view
-        view.bounds.useContents {
-            controller.popoverPresentationController?.sourceRect =
-                CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0)
-        }
+    controller.popoverPresentationController?.sourceView = view
+    view.bounds.useContents {
+        controller.popoverPresentationController?.sourceRect =
+            CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0)
     }
-    presenter?.presentViewController(controller, animated = true, completion = null)
+    // The share sheet doesn't dim the screen behind it, and a touch outside it both
+    // closes the sheet and reaches that screen (turning a Wrapped card, say). So the
+    // screen ignores touches until the sheet has closed, shared or not.
+    val wasEnabled = view.userInteractionEnabled
+    view.userInteractionEnabled = false
+    controller.completionWithItemsHandler = { _, _, _, _ -> view.userInteractionEnabled = wasEnabled }
+    presenter.presentViewController(controller, animated = true, completion = null)
 }
 
 @OptIn(ExperimentalForeignApi::class)
