@@ -5,6 +5,7 @@ import cobresun.movieclub.app.auth.data.mappers.toUser
 import cobresun.movieclub.app.auth.data.network.BetterAuthDataSource
 import cobresun.movieclub.app.auth.domain.AppleCredential
 import cobresun.movieclub.app.auth.domain.AuthRepository
+import cobresun.movieclub.app.auth.domain.DeleteAccountError
 import cobresun.movieclub.app.auth.domain.User
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.SessionCookieStorage
@@ -47,8 +48,9 @@ class AuthRepositoryImpl(
     override suspend fun hasStoredSession(): Boolean = cookieStorage.hasSession()
 
     override suspend fun logout(): Result<Unit, DataError.Remote> {
-        // Sign out on server (clears server-side session)
-        val result = betterAuthDataSource.signOut()
+        // Sign out on server (clears server-side session). Nothing to end when the
+        // session is already gone, e.g. after deleting the account.
+        val result = if (cookieStorage.hasSession()) betterAuthDataSource.signOut() else Result.Success(Unit)
 
         // Clear local cookie storage and everything read as this user
         cookieStorage.clearAll()
@@ -57,7 +59,30 @@ class AuthRepositoryImpl(
         return result
     }
 
+    override suspend fun hasPassword(): Result<Boolean, DataError.Remote> =
+        betterAuthDataSource.listAccountProviders().map { CREDENTIAL_PROVIDER in it }
+
+    override suspend fun deleteAccount(password: String?): Result<Unit, DeleteAccountError> =
+        when (val result = betterAuthDataSource.deleteUser(password)) {
+            is Result.Success -> {
+                // The server ended the session along with the account.
+                cookieStorage.clearAll()
+                caches.clear()
+                result
+            }
+            is Result.Error -> Result.Error(
+                when (result.error.code) {
+                    "INVALID_PASSWORD" -> DeleteAccountError.WrongPassword
+                    "SESSION_EXPIRED" -> DeleteAccountError.SignInAgain
+                    else -> DeleteAccountError.Failed(result.error.error.remote)
+                }
+            )
+        }
+
     override suspend fun sendVerificationEmail(email: String, callbackURL: String): Result<Unit, DataError.Remote> {
         return betterAuthDataSource.sendVerificationEmail(email, callbackURL)
     }
 }
+
+/** Better Auth's provider id for email-and-password sign-in. */
+private const val CREDENTIAL_PROVIDER = "credential"

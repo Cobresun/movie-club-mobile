@@ -2,7 +2,10 @@ package cobresun.movieclub.app.member.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cobresun.movieclub.app.auth.domain.AuthRepository
+import cobresun.movieclub.app.auth.domain.DeleteAccountError
 import cobresun.movieclub.app.core.domain.AsyncResult
+import cobresun.movieclub.app.core.domain.toAsyncResult
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.onError
 import cobresun.movieclub.app.core.domain.onSuccess
@@ -39,6 +42,18 @@ data class ProfileState(
     /** Bumped on each successful change, so the form clears its fields. */
     val passwordChanges: Int = 0,
     val message: String? = null,
+    /** The "Delete account" confirmation, while open. */
+    val deleteAccount: DeleteAccountState? = null,
+    /** The account is gone: leave the signed-in app. */
+    val accountDeleted: Boolean = false,
+)
+
+/** The delete-account sheet (web `DeleteAccountSection`). */
+data class DeleteAccountState(
+    /** Whether the account has a password to confirm with; Google and Apple accounts don't. */
+    val hasPassword: AsyncResult<Boolean> = AsyncResult.Loading,
+    val isDeleting: Boolean = false,
+    val error: String? = null,
 )
 
 sealed interface ProfileAction {
@@ -54,11 +69,17 @@ sealed interface ProfileAction {
     data object OnClearMessage : ProfileAction
     /** A picked photo couldn't be decoded or the crop couldn't be encoded. */
     data class OnPhotoFailed(val message: String) : ProfileAction
+    data object OnStartDeleteAccount : ProfileAction
+    data object OnCancelDeleteAccount : ProfileAction
+    /** The password field changed: drop the error. */
+    data object OnDeletePasswordEdited : ProfileAction
+    data class OnConfirmDeleteAccount(val password: String) : ProfileAction
 }
 
 class ProfileViewModel(
     private val memberRepository: MemberRepository,
     private val accountRepository: AccountRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileState())
     val state = _state.asStateFlow()
@@ -91,7 +112,45 @@ class ProfileViewModel(
             is ProfileAction.OnSubmitPassword -> changePassword(action.current, action.new, action.revokeOthers)
             ProfileAction.OnClearMessage -> _state.update { it.copy(message = null) }
             is ProfileAction.OnPhotoFailed -> _state.update { it.copy(message = action.message) }
+            ProfileAction.OnStartDeleteAccount -> startDeleteAccount()
+            ProfileAction.OnCancelDeleteAccount -> _state.update { if (it.deleteAccount?.isDeleting == true) it else it.copy(deleteAccount = null) }
+            ProfileAction.OnDeletePasswordEdited -> _state.update { it.copy(deleteAccount = it.deleteAccount?.copy(error = null)) }
+            is ProfileAction.OnConfirmDeleteAccount -> deleteAccount(action.password)
         }
+    }
+
+    private fun startDeleteAccount() {
+        _state.update { it.copy(deleteAccount = DeleteAccountState()) }
+        viewModelScope.launch {
+            val hasPassword = authRepository.hasPassword().toAsyncResult()
+            _state.update { s -> s.copy(deleteAccount = s.deleteAccount?.copy(hasPassword = hasPassword)) }
+        }
+    }
+
+    private fun deleteAccount(password: String) {
+        val sheet = _state.value.deleteAccount ?: return
+        if (sheet.isDeleting) return
+        val hasPassword = (sheet.hasPassword as? AsyncResult.Success)?.data ?: return
+        if (hasPassword && password.isEmpty()) {
+            _state.update { it.copy(deleteAccount = sheet.copy(error = "Enter your password to confirm.")) }
+            return
+        }
+        _state.update { it.copy(deleteAccount = sheet.copy(isDeleting = true, error = null)) }
+        viewModelScope.launch {
+            authRepository.deleteAccount(if (hasPassword) password else null)
+                .onSuccess { _state.update { it.copy(deleteAccount = null, accountDeleted = true) } }
+                .onError { error ->
+                    _state.update { s ->
+                        s.copy(deleteAccount = s.deleteAccount?.copy(isDeleting = false, error = error.userMessage()))
+                    }
+                }
+        }
+    }
+
+    private fun DeleteAccountError.userMessage(): String = when (this) {
+        DeleteAccountError.WrongPassword -> "That password is incorrect."
+        DeleteAccountError.SignInAgain -> "For your security, sign out and back in, then delete your account."
+        is DeleteAccountError.Failed -> remote.toUserMessage("delete your account")
     }
 
     private fun saveName(input: String) {

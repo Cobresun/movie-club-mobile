@@ -11,9 +11,16 @@ import cobresun.movieclub.app.auth.data.dto.SocialSignInRequestDto
 import cobresun.movieclub.app.auth.data.dto.SocialSignInResponseDto
 import cobresun.movieclub.app.core.data.classifyNetworkException
 import cobresun.movieclub.app.core.data.apiCall
+import cobresun.movieclub.app.core.data.logFailure
+import cobresun.movieclub.app.core.data.statusToRemote
+import cobresun.movieclub.app.auth.data.dto.AccountDto
+import cobresun.movieclub.app.auth.data.dto.BetterAuthErrorDto
+import cobresun.movieclub.app.auth.data.dto.DeleteUserRequestDto
 import cobresun.movieclub.app.core.domain.ApiError
 import cobresun.movieclub.app.core.data.safeCall
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import cobresun.movieclub.app.core.domain.Constants.BASE_URL
 import cobresun.movieclub.app.core.domain.DataError
@@ -113,6 +120,37 @@ class KtorBetterAuthDataSource(
             in 500..599 -> Result.Error(DataError.Remote.SERVER)
             else -> Result.Error(DataError.Remote.UNKNOWN)
         }
+    }
+
+    override suspend fun listAccountProviders(): Result<List<String>, DataError.Remote> =
+        safeCall<List<AccountDto>> { httpClient.get("$BASE_URL/api/auth/list-accounts") }
+            .map { accounts -> accounts.map { it.providerId } }
+
+    override suspend fun deleteUser(password: String?): Result<Unit, BetterAuthFailure> = withContext(Dispatchers.Default) {
+        deleteUserHere(password)
+    }
+
+    private suspend fun deleteUserHere(password: String?): Result<Unit, BetterAuthFailure> {
+        val response = try {
+            httpClient.post("$BASE_URL/api/auth/delete-user") {
+                contentType(ContentType.Application.Json)
+                setBody(DeleteUserRequestDto(password))
+            }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            return Result.Error(BetterAuthFailure(ApiError(classifyNetworkException(e))))
+        }
+        val status = response.status.value
+        if (status in 200..299) return Result.Success(Unit)
+        val body = try {
+            sessionJson.decodeFromString<BetterAuthErrorDto>(response.body<String>())
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+        val remote = statusToRemote(status)
+        logFailure(remote, null, response)
+        return Result.Error(BetterAuthFailure(ApiError(remote, body?.message, status), body?.code))
     }
 
     override suspend fun sendVerificationEmail(email: String, callbackURL: String): Result<Unit, DataError.Remote> {

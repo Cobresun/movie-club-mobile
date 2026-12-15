@@ -12,5 +12,11 @@ interface BetterAuthDataSource {
     suspend fun signInWithIdToken(request: SocialSignInRequestDto): Result<BetterAuthUserDto, DataError.Remote>
     suspend fun signOut(): Result<Unit, DataError.Remote>
     suspend fun getSession(): Result<BetterAuthUserDto?, DataError.Remote>
+    /** Provider ids of the accounts linked to the signed-in user (`credential`, `google`, `apple`). */
+    suspend fun listAccountProviders(): Result<List<String>, DataError.Remote>
+    suspend fun deleteUser(password: String?): Result<Unit, BetterAuthFailure>
     suspend fun sendVerificationEmail(email: String, callbackURL: String): Result<Unit, DataError.Remote>
 }
+
+/** A refused Better Auth request: the usual [ApiError] plus Better Auth's error [code] (e.g. `INVALID_PASSWORD`). */
+data class BetterAuthFailure(val error: ApiError, val code: String? = null) : cobresun.movieclub.app.core.domain.Error

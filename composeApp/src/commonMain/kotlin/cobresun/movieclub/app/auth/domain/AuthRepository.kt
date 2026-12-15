@@ -37,6 +37,16 @@ interface AuthRepository {
      */
     suspend fun logout(): EmptyResult<DataError.Remote>
 
+    /** Whether the account signs in with a password, which deleting it asks for. */
+    suspend fun hasPassword(): Result<Boolean, DataError.Remote>
+
+    /**
+     * Deletes the signed-in account (BetterAuth `delete-user`). Without a
+     * [password] the server only accepts a session signed in within the last day.
+     * On success the session is gone, so everything stored for it is cleared.
+     */
+    suspend fun deleteAccount(password: String?): EmptyResult<DeleteAccountError>
+
     /**
      * Resends email verification link to the specified email address.
      */

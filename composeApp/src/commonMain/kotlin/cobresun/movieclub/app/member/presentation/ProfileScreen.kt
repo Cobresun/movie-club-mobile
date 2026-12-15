@@ -1,5 +1,13 @@
 package cobresun.movieclub.app.member.presentation
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import cobresun.movieclub.app.core.presentation.components.FormSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +102,10 @@ fun ProfileScreenRoot(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val themeMode by appearanceViewModel.themeMode.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    // The account is gone and so is the session: leave like signing out does.
+    LaunchedEffect(state.accountDeleted) {
+        if (state.accountDeleted) onSignOut()
+    }
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbarHostState.showSnackbar(it)
@@ -135,6 +147,10 @@ fun ProfileScreenRoot(
                 )
             }
         }
+    }
+
+    state.deleteAccount?.let { sheet ->
+        DeleteAccountSheet(sheet, viewModel::onAction)
     }
 
     photoToCrop?.let { image ->
@@ -194,7 +210,95 @@ private fun ProfileContent(
                 onClick = onSignOut,
             )
         }
+
+        SettingsSectionHeader("Delete account")
+        DeleteAccountSection(onDelete = { onAction(ProfileAction.OnStartDeleteAccount) })
         Spacer(Modifier.height(32.dp).navigationBarsPadding())
+    }
+}
+
+/** What deleting the account means, and the button that starts it (web `DeleteAccountSection`). */
+@Composable
+private fun DeleteAccountSection(onDelete: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            DELETE_ACCOUNT_EXPLANATION,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = onDelete,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Delete account", fontWeight = FontWeight.Bold) }
+    }
+}
+
+private const val DELETE_ACCOUNT_EXPLANATION =
+    "Your scores, comments and photo are deleted and you leave every club. Clubs and the works you added stay with their other members. This can't be undone."
+
+/**
+ * Confirms deleting the account with the password, or, for an account without
+ * one (Google, Apple), with the button alone; the server then wants a session
+ * signed in within the last day.
+ */
+@Composable
+private fun DeleteAccountSheet(sheet: DeleteAccountState, onAction: (ProfileAction) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    val hasPassword = (sheet.hasPassword as? AsyncResult.Success)?.data
+    val confirm = { onAction(ProfileAction.OnConfirmDeleteAccount(password)) }
+    FormSheet(
+        title = "Delete your account?",
+        message = DELETE_ACCOUNT_EXPLANATION,
+        confirmLabel = if (sheet.isDeleting) "Deleting…" else "Delete my account",
+        onConfirm = confirm,
+        onDismiss = { onAction(ProfileAction.OnCancelDeleteAccount) },
+        confirmEnabled = hasPassword != null && (!hasPassword || password.isNotEmpty()),
+        destructive = true,
+        loading = sheet.isDeleting,
+        dismissOnConfirm = false,
+    ) {
+        sheet.error?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)).padding(12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        when (val check = sheet.hasPassword) {
+            is AsyncResult.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            is AsyncResult.Error -> ErrorMessage(
+                message = check.userMessage("check how you sign in"),
+                onRetry = { onAction(ProfileAction.OnStartDeleteAccount) },
+            )
+            is AsyncResult.Success -> if (check.data) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        onAction(ProfileAction.OnDeletePasswordEdited)
+                    },
+                    label = { Text("Password") },
+                    placeholder = { Text("Enter your password to confirm") },
+                    singleLine = true,
+                    enabled = !sheet.isDeleting,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (password.isNotEmpty()) confirm() }),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+        }
     }
 }
 

@@ -58,3 +58,15 @@ data class SendVerificationEmailRequestDto(
     val email: String,
     val callbackURL: String
 )
+
+/** One entry of `GET /api/auth/list-accounts`. */
+@Serializable
+data class AccountDto(val providerId: String)
+
+/** `POST /api/auth/delete-user`; the password is left out for accounts without one. */
+@Serializable
+data class DeleteUserRequestDto(val password: String? = null)
+
+/** Better Auth's error body, e.g. `{"code":"INVALID_PASSWORD","message":"Invalid password"}`. */
+@Serializable
+data class BetterAuthErrorDto(val code: String? = null, val message: String? = null)
