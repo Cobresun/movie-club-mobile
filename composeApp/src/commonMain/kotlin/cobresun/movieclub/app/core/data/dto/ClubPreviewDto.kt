@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * feature settings, which used to be separate requests (`/list/reviews-id`, `GET /settings`,
  * both now gone).
  *
- * [type] stays a raw string: the server knows types this app may not ("tv"), and an
+ * [type] stays a raw string: the server may add types this app doesn't know yet, and an
  * unknown one must not fail the whole clubs list.
  */
 @Serializable
