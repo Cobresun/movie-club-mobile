@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import cobresun.movieclub.app.core.presentation.components.AccountButton
+import cobresun.movieclub.app.dailygame.presentation.DailyGameButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
@@ -102,6 +104,8 @@ fun ClubScreenRoot(
     onTabRequestHandled: () -> Unit,
     /** Opens Club Wrapped at a year (0 for the latest). */
     onOpenWrapped: (year: Int) -> Unit = {},
+    /** Opens Reelated, the daily game (web nav bar's game controller). */
+    onOpenDailyGame: () -> Unit = {},
     clubViewModel: ClubViewModel = koinViewModel { parametersOf(clubSlug, initialTab) },
     listsViewModel: ListsViewModel = koinViewModel { parametersOf(clubSlug) },
     reviewsViewModel: ReviewsViewModel = koinViewModel { parametersOf(clubSlug) },
@@ -313,12 +317,16 @@ fun ClubScreenRoot(
               }
             }
         }
-        // Floats level with each tab's club-name eyebrow (web nav-bar AccountMenu).
-        AccountButton(
+        // Floats level with each tab's club-name eyebrow (web nav bar: daily game, AccountMenu).
+        Row(
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = padding.calculateTopPadding() + 8.dp, end = 12.dp)
-        )
+                .padding(top = padding.calculateTopPadding() + 8.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DailyGameButton(onClick = onOpenDailyGame)
+            AccountButton()
+        }
         // Above the tabs' floating Add button, so it never covers it.
         OfflineBanner(
             Modifier

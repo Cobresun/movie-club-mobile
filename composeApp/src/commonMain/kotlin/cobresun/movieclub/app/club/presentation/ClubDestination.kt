@@ -73,6 +73,10 @@ import cobresun.movieclub.app.app.RouteDisplay
 import cobresun.movieclub.app.app.pop
 import cobresun.movieclub.app.app.push
 import cobresun.movieclub.app.app.rememberRouteBackStack
+import cobresun.movieclub.app.app.dailyGameEntry
+import cobresun.movieclub.app.app.openDailyGame
+import cobresun.movieclub.app.app.toRoute
+import cobresun.movieclub.app.dailygame.presentation.DailyGameButton
 import cobresun.movieclub.app.app.resetTo
 import cobresun.movieclub.app.auth.presentation.AuthAction
 import cobresun.movieclub.app.auth.presentation.AuthViewModel
@@ -325,6 +329,10 @@ private fun ClubNavHost(
                     !onClub -> onOpenClub(link.slug)
                 }
             }
+            is DeepLink.DailyGame -> {
+                DeepLinks.consume(link)
+                backStack.openDailyGame(link.toRoute())
+            }
             null -> Unit
         }
     }
@@ -338,6 +346,7 @@ private fun ClubNavHost(
                     tabRequest = tabRequest,
                     onTabRequestHandled = { tabRequest = null },
                     onOpenWrapped = { year -> backStack.push(Route.Wrapped(route.clubSlug, year)) },
+                    onOpenDailyGame = { backStack.push(Route.DailyGame()) },
                 )
             }
 
@@ -364,7 +373,12 @@ private fun ClubNavHost(
                         backStack.push(Route.ClubInvite(clubSlug, name, type.value))
                     },
                     onJoin = { token -> backStack.push(Route.JoinClub(token)) },
-                    topEnd = { AccountButton() },
+                    topEnd = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            DailyGameButton(onClick = { backStack.push(Route.DailyGame()) })
+                            AccountButton()
+                        }
+                    },
                 )
             }
 
@@ -415,6 +429,8 @@ private fun ClubNavHost(
             entry<Route.SharedReview> { route ->
                 SharedReviewScreenRoot(clubSlug = route.clubSlug, workId = route.workId, onBack = { backStack.pop() })
             }
+
+            dailyGameEntry(backStack, signedIn = true)
 
             entry<Route.Profile> {
                 ProfileScreenRoot(

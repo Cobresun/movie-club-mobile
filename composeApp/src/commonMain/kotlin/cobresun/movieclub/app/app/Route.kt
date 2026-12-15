@@ -72,6 +72,18 @@ sealed interface Route : NavKey {
         val year: Int = 0,
     ) : Route
 
+    /**
+     * Reelated, the daily game (web `/reelated[/tv][/<date>|/archive]`). [mode] is a
+     * `DailyGameMode.clubType`; [date] (`YYYY-MM-DD`) a past day, null for today's;
+     * [archive] opens the archive over it.
+     */
+    @Serializable
+    data class DailyGame(
+        val mode: String = "movie",
+        val date: String? = null,
+        val archive: Boolean = false,
+    ) : Route
+
     /** [token] pre-fills the invite (e.g. from a join-club link). */
     @Serializable
     data class JoinClub(

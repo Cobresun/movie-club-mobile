@@ -25,7 +25,7 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Club invite, club page and shared review links. Not autoVerify: verified
+            <!-- Club invite, club page, shared review and Reelated links. Not autoVerify: verified
                  App Links need https://movie-club.app/.well-known/assetlinks.json on the server. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -37,6 +37,9 @@
                 <data android:pathPrefix="/join-club/" />
                 <data android:pathPrefix="/share/club/" />
                 <data android:pathPrefix="/club/" />
+                <data android:pathPrefix="/reelated" />
+                <data android:path="/play" />
+                <data android:pathPrefix="/play/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -46,6 +49,8 @@
                 <data android:host="join-club" />
                 <data android:host="club" />
                 <data android:host="share" />
+                <data android:host="reelated" />
+                <data android:host="play" />
             </intent-filter>
         </activity>
 

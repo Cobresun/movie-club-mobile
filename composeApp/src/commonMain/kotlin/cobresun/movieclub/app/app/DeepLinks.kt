@@ -22,6 +22,16 @@ sealed interface DeepLink {
         /** The list of a `/share/club/<slug>/list/<listId>` link. */
         val listId: String? = null,
     ) : DeepLink
+
+    /**
+     * Reelated: `/reelated[/tv]`, a past day `/reelated[/tv]/<YYYY-MM-DD>`, the archive
+     * `/reelated[/tv]/archive`, or an old shared `/play[/<club type>]`. [mode] is a club type.
+     */
+    data class DailyGame(
+        val mode: String = "movie",
+        val date: String? = null,
+        val archive: Boolean = false,
+    ) : DeepLink
 }
 
 enum class ClubSection { REVIEWS, LISTS, STATISTICS, AWARDS, SETTINGS, WRAPPED }
@@ -78,6 +88,7 @@ object DeepLinks {
                 else -> null
             }
         }
+        parseDailyGame(path)?.let { return it }
         if (path.size >= 2 && path[0] == "club") {
             // Web club sections; `watch-list` and `settings` are old links the web still redirects.
             val section = when (path.getOrNull(2)) {
@@ -98,5 +109,23 @@ object DeepLinks {
             return DeepLink.Club(path[1], section)
         }
         return null
+    }
+
+    private val PUZZLE_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+    private fun parseDailyGame(path: List<String>): DeepLink.DailyGame? = when (path.firstOrNull()) {
+        // Results shared as /play/<club type> links still reach their game.
+        "play" -> DeepLink.DailyGame(mode = if (path.getOrNull(1) == "tv") "tv" else "movie")
+        "reelated" -> {
+            val tv = path.getOrNull(1) == "tv"
+            val rest = path.drop(if (tv) 2 else 1)
+            val mode = if (tv) "tv" else "movie"
+            when (val page = rest.firstOrNull()) {
+                null -> DeepLink.DailyGame(mode)
+                "archive" -> DeepLink.DailyGame(mode, archive = true)
+                else -> DeepLink.DailyGame(mode, date = page.takeIf { PUZZLE_DATE.matches(it) })
+            }
+        }
+        else -> null
     }
 }

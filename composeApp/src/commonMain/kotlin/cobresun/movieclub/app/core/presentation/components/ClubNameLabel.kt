@@ -51,8 +51,8 @@ fun ClubNameLabel(name: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
-            // Keeps long names clear of the account button the club shell floats top-right.
-            .padding(end = 36.dp)
+            // Keeps long names clear of the game and account buttons the club shell floats top-right.
+            .padding(end = 84.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClickLabel = "Switch club", role = Role.Button) { openSwitcher() }
             .semantics(mergeDescendants = true) { contentDescription = "Club menu. Current: $shown" }

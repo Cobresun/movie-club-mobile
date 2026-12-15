@@ -72,4 +72,19 @@ class DeepLinksTest {
             DeepLinks.parse("https://movie-club.app/club/my-club/invite"),
         )
     }
+
+    @Test
+    fun parsesReelatedLinks() {
+        assertEquals(DeepLink.DailyGame("movie"), DeepLinks.parse("https://movie-club.app/reelated?utm_source=share"))
+        assertEquals(DeepLink.DailyGame("tv"), DeepLinks.parse("https://movie-club.app/reelated/tv"))
+        assertEquals(DeepLink.DailyGame("movie", archive = true), DeepLinks.parse("https://movie-club.app/reelated/archive?day=2026-12-01"))
+        assertEquals(DeepLink.DailyGame("tv", archive = true), DeepLinks.parse("movieclub://reelated/tv/archive"))
+        assertEquals(DeepLink.DailyGame("movie", date = "2026-12-01"), DeepLinks.parse("https://movie-club.app/reelated/2026-12-01"))
+        assertEquals(DeepLink.DailyGame("tv", date = "2026-12-01"), DeepLinks.parse("movieclub://reelated/tv/2026-12-01"))
+        assertEquals(DeepLink.DailyGame("movie"), DeepLinks.parse("movieclub://reelated"))
+        // Old shared /play links still reach their game.
+        assertEquals(DeepLink.DailyGame("movie"), DeepLinks.parse("https://movie-club.app/play"))
+        assertEquals(DeepLink.DailyGame("tv"), DeepLinks.parse("https://movie-club.app/play/tv"))
+        assertEquals(DeepLink.DailyGame("movie"), DeepLinks.parse("https://movie-club.app/play/book"))
+    }
 }
