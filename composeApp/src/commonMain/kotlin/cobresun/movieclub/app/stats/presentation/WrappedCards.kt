@@ -128,10 +128,10 @@ private fun Modifier.rise(order: Int): Modifier {
 
 /** Circular avatar with initials sized to the circle (web `v-avatar`). */
 @Composable
-private fun CardAvatar(name: String, imageUrl: String?, size: Dp, modifier: Modifier = Modifier) {
+private fun CardAvatar(name: String, imageUrl: String?, size: Dp, modifier: Modifier = Modifier, tint: Color = Ink) {
     val initials = initialsOf(name)
-    Box(modifier.size(size).clip(CircleShape).background(Ink.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-        Text(initials, style = TextStyle(color = Ink, fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold))
+    Box(modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+        Text(initials, style = TextStyle(color = tint, fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold))
         if (!imageUrl.isNullOrBlank()) {
             AsyncImage(
                 model = imageUrl,
@@ -536,7 +536,7 @@ private fun TriviaCard(c: WrappedCardContent.Trivia) = CenteredColumn {
                 }
                 if (option.people.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        option.people.forEach { CardAvatar(it.name, it.imageUrl, 28.dp) }
+                        option.people.forEach { CardAvatar(it.name, it.imageUrl, 28.dp, tint = if (answered && isAnswer) content else Ink) }
                     }
                 }
                 Text(
