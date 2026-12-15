@@ -19,14 +19,15 @@ data class WatchAvailability(
     val link: String?,
 )
 
-/** Looks up streaming availability for movies. */
+/** Looks up streaming availability for movies and TV shows. */
 interface WatchProvidersRepository {
     /**
-     * Subscription ("flatrate") services for TMDB movie [tmdbId] in [region] (ISO 3166-1, e.g. "US"),
+     * Subscription ("flatrate") services for TMDB resource [tmdbPath] (`movie/27205`,
+     * `tv/95396`; see `watchProvidersPath`) in [region] (ISO 3166-1, e.g. "US"),
      * ordered by display priority. Null when nothing is available there; never falls back to
      * another region.
      */
-    suspend fun getProviders(tmdbId: String, region: String): Result<WatchAvailability?, DataError.Remote>
+    suspend fun getProviders(tmdbPath: String, region: String): Result<WatchAvailability?, DataError.Remote>
 
     /**
      * Logo URLs of the streaming services TMDB lists in [region], keyed by service name

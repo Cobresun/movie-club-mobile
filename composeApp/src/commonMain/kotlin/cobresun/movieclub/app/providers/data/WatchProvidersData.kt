@@ -70,14 +70,14 @@ class TmdbWatchProvidersRepository(
     private val cache = mutableMapOf<String, WatchProvidersResponseDto>()
     private val logos = mutableMapOf<String, Map<String, String>>()
 
-    override suspend fun getProviders(tmdbId: String, region: String): Result<WatchAvailability?, DataError.Remote> {
-        cache[tmdbId]?.let { return Result.Success(it.toAvailability(region)) }
+    override suspend fun getProviders(tmdbPath: String, region: String): Result<WatchAvailability?, DataError.Remote> {
+        cache[tmdbPath]?.let { return Result.Success(it.toAvailability(region)) }
         return safeCall<WatchProvidersResponseDto> {
-            httpClient.get("https://api.themoviedb.org/3/movie/$tmdbId/watch/providers") {
+            httpClient.get("https://api.themoviedb.org/3/$tmdbPath/watch/providers") {
                 url { parameters.append("api_key", BuildKonfig.TMDB_API_KEY) }
             }
         }.map { dto ->
-            cache[tmdbId] = dto
+            cache[tmdbPath] = dto
             dto.toAvailability(region)
         }
     }

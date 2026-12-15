@@ -38,31 +38,32 @@ class WatchProvidersViewModel(
     val availability = _availability.asStateFlow()
     private val requested = mutableSetOf<String>()
 
-    fun load(tmdbId: String, region: String) {
-        val key = "$tmdbId/$region"
+    fun load(tmdbPath: String, region: String) {
+        val key = "$tmdbPath/$region"
         if (!requested.add(key)) return
         viewModelScope.launch {
             // Failures just hide the section; it's supplementary info.
-            repository.getProviders(tmdbId, region)
+            repository.getProviders(tmdbPath, region)
                 .onSuccess { result -> _availability.update { it + (key to result) } }
         }
     }
 }
 
 /**
- * "Where to watch" logos for a movie in the device's region. Renders nothing until
+ * "Where to watch" logos for a movie or show in the device's region. Renders nothing until
  * there is something to show, and nothing at all when the region has no streaming options.
  */
 @Composable
 fun WatchProvidersSection(
-    tmdbId: String,
+    /** The TMDB resource listing where it streams: `movie/27205` or `tv/95396` (see `watchProvidersPath`). */
+    tmdbPath: String,
     modifier: Modifier = Modifier,
     viewModel: WatchProvidersViewModel = koinViewModel(),
 ) {
     val region = viewerRegion() ?: return
-    LaunchedEffect(tmdbId, region) { viewModel.load(tmdbId, region) }
+    LaunchedEffect(tmdbPath, region) { viewModel.load(tmdbPath, region) }
     val all by viewModel.availability.collectAsStateWithLifecycle()
-    val availability = all["$tmdbId/$region"] ?: return
+    val availability = all["$tmdbPath/$region"] ?: return
     val uriHandler = LocalUriHandler.current
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {

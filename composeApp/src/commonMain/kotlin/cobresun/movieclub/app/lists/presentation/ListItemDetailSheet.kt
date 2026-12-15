@@ -61,6 +61,8 @@ import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.withFullDetails
+import cobresun.movieclub.app.core.domain.watchProvidersPath
 import cobresun.movieclub.app.core.platform.HapticFeedback
 import cobresun.movieclub.app.core.presentation.components.AddedByPickerSheet
 import cobresun.movieclub.app.core.presentation.components.Avatar
@@ -74,6 +76,7 @@ import cobresun.movieclub.app.lists.domain.WorkList
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.providers.presentation.WatchProvidersSection
 import cobresun.movieclub.app.reviews.presentation.CastSection
+import cobresun.movieclub.app.reviews.presentation.castMembers
 import cobresun.movieclub.app.reviews.presentation.CommentsSection
 import cobresun.movieclub.app.reviews.presentation.DetailsSection
 import cobresun.movieclub.app.reviews.presentation.SynopsisSection
@@ -111,7 +114,7 @@ fun ListItemDetailSheet(
     var pickingAdder by remember { mutableStateOf(false) }
     val otherLists = lists.filter { it.id != detail.listId }
     val fullDetails = (detail.details as? AsyncResult.Success)?.data
-    val shown = if (fullDetails != null) work.copy(details = fullDetails) else work
+    val shown = work.withFullDetails(fullDetails)
 
     fun closeThen(block: () -> Unit) {
         scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -155,10 +158,10 @@ fun ListItemDetailSheet(
                         SynopsisSection(it, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
                     }
 
-                    val cast = (shown.details as? WorkDetails.Movie)?.cast.orEmpty()
+                    val cast = shown.castMembers()
                     if (cast.isNotEmpty()) {
                         CastSection(cast, Modifier.padding(top = 24.dp))
-                    } else if (detail.details is AsyncResult.Loading && work.type == WorkType.MOVIE) {
+                    } else if (detail.details is AsyncResult.Loading && work.type != WorkType.BOOK) {
                         Row(Modifier.padding(start = 20.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             repeat(4) { ShimmerBox(Modifier.size(64.dp), MaterialTheme.shapes.extraLarge) }
                         }
@@ -174,10 +177,8 @@ fun ListItemDetailSheet(
 
                     // Availability comes straight from TMDB off the external id, so it shows
                     // even before the work's cached metadata fills in (like web).
-                    if (work.type == WorkType.MOVIE) {
-                        work.externalId?.let {
-                            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) { WatchProvidersSection(it) }
-                        }
+                    watchProvidersPath(work.type, work.externalId)?.let {
+                        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) { WatchProvidersSection(it) }
                     }
 
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
