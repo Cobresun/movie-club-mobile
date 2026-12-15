@@ -48,6 +48,16 @@ import cobresun.movieclub.app.core.presentation.userMessage
 import cobresun.movieclub.app.reviews.domain.ReviewFact
 import cobresun.movieclub.app.reviews.domain.ScoreScale
 import cobresun.movieclub.app.reviews.domain.SharedReview
+import cobresun.movieclub.app.reviews.domain.SharedMemberScore
+import cobresun.movieclub.app.reviews.domain.ReviewTree
+import cobresun.movieclub.app.reviews.domain.ShowNode
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -96,14 +106,15 @@ fun SharedReviewScreen(state: SharedReviewState, onBack: () -> Unit, onRetry: ()
                     message = r.userMessage("load this review"),
                     onRetry = onRetry,
                 )
-                is AsyncResult.Success -> SharedReviewContent(r.data, state.fact)
+                is AsyncResult.Success -> SharedReviewContent(r.data, state.fact, state.show)
             }
         }
     }
 }
 
 @Composable
-private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
+private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?, show: ShowNode?) {
+    val rollup = show?.rollup
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -114,9 +125,18 @@ private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
             }
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            RatingsBox(review)
+            RatingsBox(
+                review,
+                // A show's number is the club's, rolled up from its episodes (web #652).
+                average = rollup?.average ?: review.average,
+                count = rollup?.scores?.size ?: review.scored.size,
+            )
             AnimatedVisibility(visible = fact != null, enter = fadeIn()) { fact?.let { ReviewFactCard(it) } }
             review.members.forEach { member ->
+                val averaged = rollup != null && member.userId in rollup.averagedMemberIds
+                val score = if (rollup != null) {
+                    rollup.scores[member.userId]?.value?.let { if (averaged) ReviewTree.roundToTenth(it) else it }
+                } else member.score
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -129,7 +149,9 @@ private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
                     Avatar(member.name, member.imageUrl, size = 48.dp)
                     Column(Modifier.weight(1f)) {
                         Text(member.name, style = MaterialTheme.typography.titleSmall)
-                        member.scoredAt?.let { iso ->
+                        if (averaged) {
+                            Text("Episode average", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else (rollup?.scores?.get(member.userId)?.createdAt ?: member.scoredAt)?.let { iso ->
                             runCatching { Instant.parse(iso).toLocalDateTime(TimeZone.currentSystemDefault()).date.formatShort() }
                                 .getOrNull()?.let {
                                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -138,7 +160,8 @@ private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            member.score?.let(ScoreScale::format) ?: "-",
+                            // "≈": a member's average over their episodes, not a score they set.
+                            score?.let { (if (averaged) "≈ " else "") + if (averaged) ReviewTree.oneDecimal(it) else ScoreScale.format(it) } ?: "-",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -147,6 +170,7 @@ private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
                     }
                 }
             }
+            show?.let { SharedShowBreakdown(it, review) }
             if (review.comments.isNotEmpty()) {
                 SectionLabel("Reviews", Modifier.padding(top = 8.dp))
                 CommentsReadOnly(review.comments)
@@ -156,7 +180,7 @@ private fun SharedReviewContent(review: SharedReview, fact: ReviewFact?) {
 }
 
 @Composable
-private fun RatingsBox(review: SharedReview) {
+private fun RatingsBox(review: SharedReview, average: Double?, count: Int) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -167,9 +191,9 @@ private fun RatingsBox(review: SharedReview) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(32.dp))
-            Text(oneDecimal(review.average ?: 0.0), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(oneDecimal(average ?: 0.0), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Club Average", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("(${review.scored.size} ratings)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("($count ratings)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         (review.work.details as? WorkDetails.Movie)?.voteAverage?.takeIf { it > 0 }?.let { vote ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -184,4 +208,108 @@ private fun RatingsBox(review: SharedReview) {
 private fun oneDecimal(value: Double): String {
     val r = round(value * 10) / 10
     return if (r == r.toLong().toDouble()) "${r.toLong()}.0" else r.toString()
+}
+
+/**
+ * A shared TV show broken down into the seasons and episodes the club scored (web
+ * `SharedShowBreakdown`, #652): each season's average with everyone's, then its episodes.
+ */
+@Composable
+private fun SharedShowBreakdown(show: ShowNode, review: SharedReview) {
+    val seasons = show.seasons.filter { it.scoredCount > 0 }
+    if (seasons.isEmpty()) return
+    val names = review.members.associateBy { it.userId }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("Episode breakdown", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(
+                "${ReviewTree.coverageLabel(show.scoredCount, show.episodeCount)} scored",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        seasons.forEach { season ->
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            ReviewTree.formatRollup(season.scores.average),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { contentDescription = "Season average ${ReviewTree.formatRollup(season.scores.average)}" },
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(season.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                ReviewTree.coverageLabel(season.scoredCount, season.episodeCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    // Every member's number on a season is an average, so each reads to one decimal.
+                    NamedChips(season.scores.scores.mapNotNull { (id, s) -> names[id]?.let { it to ReviewTree.oneDecimal(s.value) } }, showNames = true)
+                }
+                season.episodes.filter { it.scored }.forEach { episode ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            "E" + episode.episodeNumber.toString().padStart(2, '0'),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(36.dp),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(episode.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            NamedChips(
+                                episode.review.scores.mapNotNull { (id, s) -> names[id]?.let { it to ScoreScale.format(s.value) } },
+                                showNames = false,
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                ReviewTree.formatRollup(episode.review.average),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text("club avg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NamedChips(entries: List<Pair<SharedMemberScore, String>>, showNames: Boolean) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        entries.forEach { (member, value) ->
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .semantics(mergeDescendants = true) { contentDescription = "${member.name}, $value" }
+                    .padding(start = 2.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Avatar(member.name, member.imageUrl, size = 20.dp)
+                if (showNames) {
+                    Text(member.name.substringBefore(' '), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
