@@ -77,6 +77,16 @@ private fun AppNavigation(
 ) {
     val backStack = rememberRouteBackStack(if (isAuthenticated) Route.ClubGraph else Route.LandingPage)
 
+    // Reelated links while signed out open the game over the landing page; signed in,
+    // the club shell opens them.
+    val pendingLink by DeepLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingLink, isAuthenticated) {
+        val link = pendingLink as? DeepLink.DailyGame ?: return@LaunchedEffect
+        if (isAuthenticated) return@LaunchedEffect
+        DeepLinks.consume(link)
+        backStack.openDailyGame(link.toRoute())
+    }
+
     // Handle logout - back to the landing page, with nothing to go back to
     LaunchedEffect(Unit) {
         authViewModel.navigationEvents.collect { event ->
@@ -90,7 +100,10 @@ private fun AppNavigation(
         backStack = backStack,
         entryProvider = entryProvider {
             entry<Route.LandingPage> {
-                LandingPageScreen(onAuthClick = { backStack.push(Route.AuthGraph) })
+                LandingPageScreen(
+                    onAuthClick = { backStack.push(Route.AuthGraph) },
+                    onPlayDailyGame = { mode -> backStack.push(Route.DailyGame(mode.clubType)) },
+                )
             }
 
             entry<Route.AuthGraph> {
@@ -99,6 +112,9 @@ private fun AppNavigation(
                     onAuthorized = { backStack.resetTo(Route.ClubGraph) }
                 )
             }
+
+            // Reelated is for anyone: signed out, a finisher's "Start your own club" signs up first.
+            dailyGameEntry(backStack, signedIn = false, onStartClub = { backStack.push(Route.AuthGraph) })
 
             entry<Route.ClubGraph> {
                 ClubsScreenRoot(authViewModel = authViewModel)

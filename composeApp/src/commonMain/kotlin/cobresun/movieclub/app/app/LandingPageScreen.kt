@@ -30,9 +30,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +53,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.presentation.rememberReducedMotion
+import cobresun.movieclub.app.dailygame.domain.DAILY_GAME_NAME
+import cobresun.movieclub.app.dailygame.domain.DailyGameMode
+import cobresun.movieclub.app.dailygame.presentation.DailyGameLandingPreview
 import cobresun.movieclub.app.theme.AppTheme
 import kotlinx.coroutines.launch
 import movieclub.composeapp.generated.resources.Res
@@ -61,11 +67,13 @@ import org.jetbrains.compose.resources.painterResource
  * app): a swipeable set of pages, each showing one part of the app with a made-up
  * club, and a "Start your club" button that stays put underneath.
  */
-private enum class LandingPage { WELCOME, SCORES, STATISTICS, AWARDS, WRAPPED, EXTRAS, GET_STARTED }
+private enum class LandingPage { WELCOME, SCORES, STATISTICS, AWARDS, WRAPPED, EXTRAS, REELATED, GET_STARTED }
 
 @Composable
 fun LandingPageScreen(
     onAuthClick: () -> Unit,
+    /** Reelated, playable without an account (web landing "Play today's Reelated"). */
+    onPlayDailyGame: (DailyGameMode) -> Unit = {},
 ) {
     val pages = LandingPage.entries
     val pager = rememberPagerState { pages.size }
@@ -102,7 +110,7 @@ fun LandingPageScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (pages[index]) {
-                    LandingPage.WELCOME -> WelcomePage()
+                    LandingPage.WELCOME -> WelcomePage(onPlayDailyGame = { onPlayDailyGame(DailyGameMode.MOVIE) })
                     LandingPage.SCORES -> {
                         Showcase(
                             eyebrow = "Scores",
@@ -139,6 +147,7 @@ fun LandingPageScreen(
                         PageTitle("The little things that make club night easier")
                         LandingExtras()
                     }
+                    LandingPage.REELATED -> DailyGameLandingPreview(onPlay = onPlayDailyGame)
                     LandingPage.GET_STARTED -> GetStartedPage()
                 }
             }
@@ -166,7 +175,7 @@ fun LandingPageScreen(
 }
 
 @Composable
-private fun ColumnScope.WelcomePage() {
+private fun ColumnScope.WelcomePage(onPlayDailyGame: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -199,6 +208,15 @@ private fun ColumnScope.WelcomePage() {
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // Web puts this beside "Start your club"; here that button stays pinned below the pages.
+    OutlinedButton(
+        onClick = onPlayDailyGame,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Icon(Icons.Outlined.SportsEsports, contentDescription = null, modifier = Modifier.size(20.dp))
+        Text("Play today’s $DAILY_GAME_NAME", modifier = Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
+    }
     Spacer(Modifier.height(8.dp))
     LandingPosterFan()
 }
