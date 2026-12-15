@@ -74,6 +74,14 @@ data class CommentBodyDto(val content: String, val spoiler: Boolean, val gifId: 
 @Serializable
 data class DiscussionQuestionsDto(val questions: List<String> = emptyList())
 
+/** `POST reviews/:workId/fun-facts` (web #712). */
+@Serializable
+data class FunFactsDto(val facts: List<FunFactDto> = emptyList())
+
+/** `kind` is "trivia" (making-of, reception) or "revealed" (disclosed story facts). */
+@Serializable
+data class FunFactDto(val kind: String = "", val text: String = "")
+
 @Serializable
 data class AddedDateBodyDto(val addedDate: String)
 

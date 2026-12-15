@@ -258,6 +258,7 @@ fun ReviewsScreen(
                 fact = remember(review, state.reviews, state.currentUserId, state.revealedWorkIds) { state.spotlightFact(review) },
                 shown = state.shownScores(review),
                 isListed = ReviewTree.previewAddress(review.work.id) == null,
+                funFactsEnabled = state.funFactsEnabled,
                 onAction = onAction,
                 onDismiss = { onAction(ReviewsAction.CloseDetail) },
             )

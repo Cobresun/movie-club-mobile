@@ -75,6 +75,12 @@ interface ReviewsRepository {
 
     /** Generates up to five discussion questions for a work. */
     suspend fun generateDiscussionQuestions(clubSlug: String, workId: String): Result<List<String>, DataError.Remote>
+
+    /**
+     * Experimental AI fun facts and trivia (web #712), offered when the club turns them on.
+     * Each call is a model request, so only on demand. Empty: the model didn't know the work.
+     */
+    suspend fun generateFunFacts(clubSlug: String, workId: String): Result<List<FunFact>, DataError.Remote>
 }
 
 /** Comments members leave on a reviewed work. Only the author may edit or delete. */

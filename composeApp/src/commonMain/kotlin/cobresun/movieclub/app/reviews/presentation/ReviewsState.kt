@@ -13,6 +13,7 @@ import cobresun.movieclub.app.filters.domain.computeFilters
 import cobresun.movieclub.app.filters.domain.streamingServicesOf
 import cobresun.movieclub.app.filters.domain.ClubFilters
 import cobresun.movieclub.app.reviews.domain.ScoredWork
+import cobresun.movieclub.app.reviews.domain.FunFact
 import kotlinx.datetime.LocalDate
 import cobresun.movieclub.app.core.presentation.UiMessage
 import cobresun.movieclub.app.lists.domain.ListedWork
@@ -268,17 +269,19 @@ data class ReviewDetailState(
     /** Full metadata incl. cast; falls back to the list summary while loading. */
     val details: AsyncResult<WorkDetails?> = AsyncResult.Loading,
     val thread: CommentsState = CommentsState(),
-    val questions: DiscussionQuestionsState = DiscussionQuestionsState(),
+    val questions: AiGenerated<String> = AiGenerated(),
+    /** Only offered when the club has fun facts on ([ReviewsState.funFactsEnabled]). */
+    val funFacts: AiGenerated<FunFact> = AiGenerated(),
     val isSavingScore: Boolean = false,
 )
 
 /**
- * AI discussion questions (web `DiscussionQuestions.vue`). [questions] is null
- * until generated; an empty list means the model didn't recognize the work.
- * A failed regenerate keeps the previous questions and sets [failed].
+ * Something the AI generates on request (web `AiGeneratedList`): discussion questions or
+ * fun facts. [items] is null until generated; an empty list means the model didn't
+ * recognize the work. A failed regenerate keeps the previous items and sets [failed].
  */
-data class DiscussionQuestionsState(
-    val questions: List<String>? = null,
+data class AiGenerated<T>(
+    val items: List<T>? = null,
     val isLoading: Boolean = false,
     val failed: Boolean = false,
 )
@@ -324,5 +327,6 @@ sealed interface ReviewsAction {
     data class EditComment(val commentId: String, val content: String, val spoiler: Boolean) : ReviewsAction
     data class DeleteComment(val commentId: String) : ReviewsAction
     data object GenerateQuestions : ReviewsAction
+    data object GenerateFunFacts : ReviewsAction
     data object RetryComments : ReviewsAction
 }

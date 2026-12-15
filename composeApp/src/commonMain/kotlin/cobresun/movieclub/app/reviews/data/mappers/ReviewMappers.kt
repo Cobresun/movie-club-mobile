@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.reviews.data.mappers
 
+import cobresun.movieclub.app.reviews.data.dto.FunFactDto
+import cobresun.movieclub.app.reviews.domain.FunFact
+
 import cobresun.movieclub.app.core.data.dto.WorkListItemDto
 import cobresun.movieclub.app.core.data.mappers.parseLocalDate
 import cobresun.movieclub.app.core.data.mappers.toWork
@@ -21,6 +24,16 @@ import cobresun.movieclub.app.reviews.data.dto.MemberScoredWorkDto
 import cobresun.movieclub.app.reviews.domain.ScoredWork
 
 private const val AVERAGE_KEY = "average"
+
+/** Null for a blank fact or a kind this app doesn't know. */
+fun FunFactDto.toFunFact(): FunFact? {
+    val kind = when (kind) {
+        "trivia" -> FunFact.Kind.TRIVIA
+        "revealed" -> FunFact.Kind.REVEALED
+        else -> return null
+    }
+    return text.trim().takeIf { it.isNotEmpty() }?.let { FunFact(kind, it) }
+}
 
 fun MemberScoredWorkDto.toScoredWork(timeZone: TimeZone = TimeZone.currentSystemDefault()): ScoredWork {
     // Reuse the list-item mapper for poster selection and metadata parsing.

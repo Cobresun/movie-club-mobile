@@ -110,6 +110,8 @@ fun ReviewDetailSheet(
      * comments, questions, share, delete) waits until it is listed.
      */
     isListed: Boolean = true,
+    /** The club has the experimental AI fun facts on (Club settings). */
+    funFactsEnabled: Boolean = false,
     onAction: (ReviewsAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -237,6 +239,10 @@ fun ReviewDetailSheet(
                 )
 
                 DiscussionQuestions(detail.questions, noun) { onAction(ReviewsAction.GenerateQuestions) }
+
+                if (funFactsEnabled) {
+                    FunFacts(detail.funFacts, noun) { onAction(ReviewsAction.GenerateFunFacts) }
+                }
 
                 // Deliberately tucked at the end: rare and destructive, so no sticky prominence.
                 TextButton(

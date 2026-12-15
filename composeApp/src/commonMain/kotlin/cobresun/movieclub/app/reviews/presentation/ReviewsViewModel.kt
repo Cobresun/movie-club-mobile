@@ -11,6 +11,7 @@ import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.DataError
+import cobresun.movieclub.app.reviews.domain.FunFact
 import cobresun.movieclub.app.core.domain.NewWork
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.toAsyncResult
@@ -76,6 +77,10 @@ class ReviewsViewModel(
 
     private val scorePolls = mutableMapOf<String, Job>()
 
+    /** AI answers by work id, kept for this visit (web caches them per work too). */
+    private val generatedQuestions = mutableMapOf<String, List<String>>()
+    private val generatedFunFacts = mutableMapOf<String, List<FunFact>>()
+
     private val _events = MutableSharedFlow<ReviewsEvent>(extraBufferCapacity = 8)
 
     private val comments = CommentThread(
@@ -132,7 +137,7 @@ class ReviewsViewModel(
                     // Opening a TV show's details (Up Next, a fresh add) opens its row too.
                     val show = s.review(action.workId)?.let(s::showOf)
                     s.copy(
-                        detail = ReviewDetailState(action.workId),
+                        detail = detailState(action.workId),
                         tv = if (show == null) s.tv else s.tv.copy(openShowIds = s.openShowIds + show.showId),
                     )
                 }
@@ -164,6 +169,7 @@ class ReviewsViewModel(
             is ReviewsAction.EditComment -> comments.edit(action.commentId, action.content, action.spoiler)
             is ReviewsAction.DeleteComment -> comments.delete(action.commentId)
             ReviewsAction.GenerateQuestions -> generateQuestions()
+            ReviewsAction.GenerateFunFacts -> generateFunFacts()
         }
     }
 
@@ -609,20 +615,49 @@ class ReviewsViewModel(
         }
     }
 
-    private fun generateQuestions() {
-        val workId = _state.value.detail?.workId ?: return
-        updateDetail(workId) { it.copy(questions = it.questions.copy(isLoading = true)) }
+    private fun generateQuestions() = generate(
+        cache = generatedQuestions,
+        get = { it.questions },
+        set = { detail, questions -> detail.copy(questions = questions) },
+    ) { workId -> reviewsRepository.generateDiscussionQuestions(clubSlug, workId) }
+
+    private fun generateFunFacts() = generate(
+        cache = generatedFunFacts,
+        get = { it.funFacts },
+        set = { detail, facts -> detail.copy(funFacts = facts) },
+    ) { workId -> reviewsRepository.generateFunFacts(clubSlug, workId) }
+
+    /**
+     * One model request for the open sheet's work, never retried (each is a model call).
+     * The answer is kept for this visit, so reopening the sheet shows it again, like web.
+     */
+    private fun <T> generate(
+        cache: MutableMap<String, List<T>>,
+        get: (ReviewDetailState) -> AiGenerated<T>,
+        set: (ReviewDetailState, AiGenerated<T>) -> ReviewDetailState,
+        request: suspend (workId: String) -> Result<List<T>, DataError.Remote>,
+    ) {
+        val detail = _state.value.detail ?: return
+        if (get(detail).isLoading) return
+        val workId = detail.workId
+        updateDetail(workId) { set(it, get(it).copy(isLoading = true)) }
         viewModelScope.launch {
-            when (val result = reviewsRepository.generateDiscussionQuestions(clubSlug, workId)) {
-                is Result.Success -> updateDetail(workId) {
-                    it.copy(questions = DiscussionQuestionsState(questions = result.data))
+            when (val result = request(workId)) {
+                is Result.Success -> {
+                    cache[workId] = result.data
+                    updateDetail(workId) { set(it, AiGenerated(items = result.data)) }
                 }
-                is Result.Error -> updateDetail(workId) {
-                    it.copy(questions = it.questions.copy(isLoading = false, failed = true))
-                }
+                is Result.Error -> updateDetail(workId) { set(it, get(it).copy(isLoading = false, failed = true)) }
             }
         }
     }
+
+    /** Opens [workId]'s sheet with whatever the AI already generated for it this visit. */
+    private fun detailState(workId: String) = ReviewDetailState(
+        workId,
+        questions = AiGenerated(items = generatedQuestions[workId]),
+        funFacts = AiGenerated(items = generatedFunFacts[workId]),
+    )
 
     private fun message(text: String) {
         _events.tryEmit(ReviewsEvent.Message(UiMessage(text)))

@@ -15,6 +15,7 @@ import cobresun.movieclub.app.core.domain.NewWork
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.member.domain.MemberRepository
+import cobresun.movieclub.app.reviews.domain.FunFact
 import cobresun.movieclub.app.reviews.domain.Review
 import cobresun.movieclub.app.reviews.domain.ReviewsRepository
 import cobresun.movieclub.app.reviews.domain.ScoreSave
@@ -163,6 +164,7 @@ class AwardsAvailabilityTest {
         override suspend fun deleteScore(clubSlug: String, scoreId: String): Result<Unit, DataError.Remote> = unused()
         override suspend fun getMyScoredWorks(): Result<List<ScoredWork>, DataError.Remote> = unused()
         override suspend fun generateDiscussionQuestions(clubSlug: String, workId: String): Result<List<String>, DataError.Remote> = unused()
+        override suspend fun generateFunFacts(clubSlug: String, workId: String): Result<List<FunFact>, DataError.Remote> = unused()
     }
 }
 

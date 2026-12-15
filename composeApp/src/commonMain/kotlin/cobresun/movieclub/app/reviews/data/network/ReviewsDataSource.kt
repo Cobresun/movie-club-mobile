@@ -7,6 +7,7 @@ import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.reviews.data.dto.CommentBodyDto
 import cobresun.movieclub.app.reviews.data.dto.CommentDto
 import cobresun.movieclub.app.reviews.data.dto.DiscussionQuestionsDto
+import cobresun.movieclub.app.reviews.data.dto.FunFactsDto
 import cobresun.movieclub.app.reviews.data.dto.ListInsertBodyDto
 import cobresun.movieclub.app.reviews.data.dto.AddedDateBodyDto
 import cobresun.movieclub.app.reviews.data.dto.MemberScoredWorkDto
@@ -35,6 +36,7 @@ interface ReviewsDataSource {
     suspend fun getSharedReview(clubSlug: String, workId: String): Result<SharedReviewDto, DataError.Remote>
     suspend fun getWorkScores(clubSlug: String, workId: String): Result<Map<String, ScoreDto>, DataError.Remote>
     suspend fun generateDiscussionQuestions(clubSlug: String, workId: String): Result<DiscussionQuestionsDto, DataError.Remote>
+    suspend fun generateFunFacts(clubSlug: String, workId: String): Result<FunFactsDto, DataError.Remote>
     suspend fun getComments(clubSlug: String, workId: String): Result<List<CommentDto>, DataError.Remote>
     suspend fun addComment(clubSlug: String, workId: String, body: CommentBodyDto): Result<Unit, DataError.Remote>
     suspend fun editComment(clubSlug: String, workId: String, commentId: String, body: CommentBodyDto): Result<Unit, DataError.Remote>
@@ -82,6 +84,9 @@ class KtorReviewsDataSource(
         workId: String,
     ): Result<DiscussionQuestionsDto, DataError.Remote> =
         safeCall { httpClient.post("${reviews(clubSlug)}/$workId/discussion-questions") }
+
+    override suspend fun generateFunFacts(clubSlug: String, workId: String): Result<FunFactsDto, DataError.Remote> =
+        safeCall { httpClient.post("${reviews(clubSlug)}/$workId/fun-facts") }
 
     override suspend fun getComments(clubSlug: String, workId: String): Result<List<CommentDto>, DataError.Remote> =
         safeCall { httpClient.get("${reviews(clubSlug)}/$workId/comments") }

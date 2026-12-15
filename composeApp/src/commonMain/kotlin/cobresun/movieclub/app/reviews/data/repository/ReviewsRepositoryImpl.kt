@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.reviews.data.repository
 
+import cobresun.movieclub.app.reviews.data.mappers.toFunFact
+import cobresun.movieclub.app.reviews.domain.FunFact
+
 import cobresun.movieclub.app.core.data.ClubPreviews
 import cobresun.movieclub.app.core.data.OfflineKeys
 import cobresun.movieclub.app.core.data.SessionCaches
@@ -209,6 +212,9 @@ class ReviewsRepositoryImpl(
         workId: String,
     ): Result<List<String>, DataError.Remote> =
         dataSource.generateDiscussionQuestions(clubSlug, workId).map { it.questions }
+
+    override suspend fun generateFunFacts(clubSlug: String, workId: String): Result<List<FunFact>, DataError.Remote> =
+        dataSource.generateFunFacts(clubSlug, workId).map { dto -> dto.facts.mapNotNull { it.toFunFact() } }
 
     override suspend fun getComments(clubSlug: String, workId: String): Result<List<ReviewComment>, DataError.Remote> =
         caches.offline.readThrough(OfflineKeys.comments(clubSlug, workId), ListSerializer(CommentDto.serializer())) {
