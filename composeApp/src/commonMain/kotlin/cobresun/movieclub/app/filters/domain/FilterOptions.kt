@@ -3,6 +3,7 @@ package cobresun.movieclub.app.filters.domain
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
+import cobresun.movieclub.app.core.domain.config
 import kotlin.math.roundToLong
 import cobresun.movieclub.app.core.domain.formatRuntime
 import kotlin.math.abs
@@ -28,7 +29,7 @@ fun Map<String, List<String>>.castNamesOf(work: Work): List<String>? = work.exte
 fun Map<String, List<String>>.streamingServicesOf(work: Work): List<String> = work.externalId?.let { this[it] }.orEmpty()
 
 /** Which glyph a filter section and its chips wear; presentation maps it to an icon. */
-enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, STREAMING, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH }
+enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, STREAMING, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH, SHOW, SEASON }
 
 /**
  * A single filter exposed by the search filter bar (web `clubType.ts`
@@ -100,14 +101,12 @@ object ClubFilters {
     fun options(clubType: ClubType): List<FilterOption> = when (clubType) {
         ClubType.MOVIE -> movieOptions
         ClubType.BOOK -> bookOptions
+        ClubType.TV -> tvOptions
     }
 
-    fun noun(clubType: ClubType): String = when (clubType) {
-        ClubType.MOVIE -> "movie"
-        ClubType.BOOK -> "book"
-    }
+    fun noun(clubType: ClubType): String = clubType.config.noun
 
-    fun pluralNoun(clubType: ClubType): String = noun(clubType) + "s"
+    fun pluralNoun(clubType: ClubType): String = clubType.config.stats.pluralNoun.lowercase()
 
     /** Keys of the filters that only make sense on reviews (watchlists drop them). */
     val reviewOnlyKeys: Set<String> = setOf(KEY_SCORE, KEY_REVIEWED_IN)
@@ -244,8 +243,63 @@ object ClubFilters {
         ),
         reviewedIn,
     )
+
+    // Web `tv/index.ts`: a show filter first, then the series fields every episode
+    // carries, and the episode's own season and runtime.
+    private val tvOptions: List<FilterOption> = listOf(
+        ChoiceFilterOption(
+            key = "show", label = "Show", icon = FilterIcon.SHOW,
+            searchPlaceholder = "Find a show", order = ChoiceOrder.POPULAR,
+            values = { t -> listOfNotNull(t.tv?.showTitle) },
+        ),
+        ChoiceFilterOption(
+            key = "genre", label = "Genre", icon = FilterIcon.GENRE,
+            searchPlaceholder = "Find a genre", order = ChoiceOrder.POPULAR,
+            values = { it.tv?.genres.orEmpty() },
+        ),
+        clubScore,
+        RangeFilterOption(
+            key = "air_date", label = "Air year", icon = FilterIcon.CALENDAR_RANGE,
+            step = 1.0, bucket = 5.0, format = ::formatWhole, presets = ::decadePresets,
+            value = { t -> t.tv?.airYear?.toDouble() },
+        ),
+        RangeFilterOption(
+            key = "season_number", label = "Season", icon = FilterIcon.SEASON,
+            step = 1.0, bucket = 1.0, format = { "Season ${formatWhole(it)}" }, presets = { emptyList() },
+            value = { t -> t.tv?.seasonNumber?.toDouble() },
+        ),
+        RangeFilterOption(
+            key = "runtime", label = "Runtime", icon = FilterIcon.TIMER,
+            step = 5.0, bucket = 15.0, format = { formatRuntime(it.toInt()) },
+            presets = {
+                listOf(
+                    RangePreset("Half hour", "under 35m", to = 35.0),
+                    RangePreset("Hour long", "45m+", from = 45.0),
+                )
+            },
+            value = { t -> t.tv?.runtimeMinutes?.toDouble() },
+        ),
+        ChoiceFilterOption(
+            key = "creator", label = "Creator", icon = FilterIcon.DIRECTOR,
+            searchPlaceholder = "Find a creator", order = ChoiceOrder.POPULAR,
+            values = { it.tv?.creators.orEmpty() },
+        ),
+        ChoiceFilterOption(
+            key = "actor", label = "Cast", icon = FilterIcon.CAST,
+            searchPlaceholder = "Find an actor", order = ChoiceOrder.POPULAR,
+            // TV summaries carry their cast names, so there's no index to wait for.
+            values = { it.tv?.castNames.orEmpty() },
+        ),
+        ChoiceFilterOption(
+            key = "network", label = "Network", icon = FilterIcon.STUDIO,
+            searchPlaceholder = "Find a network", order = ChoiceOrder.POPULAR,
+            values = { it.tv?.networks.orEmpty() },
+        ),
+        reviewedIn,
+    )
 }
 
+private val FilterTarget.tv: WorkDetails.Tv? get() = work.details as? WorkDetails.Tv
 private val FilterTarget.movie: WorkDetails.Movie? get() = work.details as? WorkDetails.Movie
 private val FilterTarget.book: WorkDetails.Book? get() = work.details as? WorkDetails.Book
 

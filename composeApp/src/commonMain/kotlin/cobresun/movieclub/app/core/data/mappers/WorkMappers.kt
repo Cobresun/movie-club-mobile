@@ -7,6 +7,9 @@ import cobresun.movieclub.app.core.domain.CastMember
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.TvLevel
+import cobresun.movieclub.app.core.domain.TvAddress
+import cobresun.movieclub.app.core.domain.TvSeasonSummary
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -35,7 +38,8 @@ fun WorkListItemDto.toWork(timeZone: TimeZone = TimeZone.currentSystemDefault())
         imageUrl = bestPosterUrl(imageUrl, externalData),
         externalId = externalId,
         addedByUserId = addedBy,
-        details = externalData.toWorkDetails(),
+        details = externalData.toWorkDetails(externalId),
+        parentId = parentId,
     )
 }
 
@@ -52,14 +56,19 @@ private fun bestPosterUrl(imageUrl: String?, externalData: JsonElement?): String
     val url = when (obj?.string("kind")) {
         "movie" -> tmdbImageUrl(obj.string("poster_path"), "w342") ?: imageUrl
         "book" -> imageUrl?.takeIf { it.isNotBlank() } ?: obj.string("coverUrl")
-        // TV clubs (web #542): an episode has its own still, a show its poster.
-        "tv" -> tmdbImageUrl(obj.string("posterPath") ?: obj.string("stillPath"), "w342") ?: imageUrl
+        // Every poster frame is portrait, so an episode shows its show's poster here;
+        // its landscape still is `WorkDetails.Tv.stillUrl` (web `workPosterUrl`).
+        "tv" -> tmdbImageUrl(obj.string("posterPath"), "w342") ?: imageUrl
         else -> imageUrl
     }
     return url?.takeIf { it.isNotBlank() && !it.endsWith("null") }?.replace("http://", "https://")
 }
 
-fun JsonElement?.toWorkDetails(): WorkDetails? {
+/**
+ * [externalId] fills in what a TV summary may leave out: an episode's season and
+ * number are its address (`95396:1:4`).
+ */
+fun JsonElement?.toWorkDetails(externalId: String? = null): WorkDetails? {
     val obj = this as? JsonObject ?: return null
     return when (obj.string("kind")) {
         "movie" -> WorkDetails.Movie(
@@ -100,8 +109,59 @@ fun JsonElement?.toWorkDetails(): WorkDetails? {
             coverUrl = obj.string("coverUrl")?.replace("http://", "https://"),
         )
 
+        "tv" -> obj.toTvDetails(TvAddress.parse(externalId))
+
         else -> null
     }
+}
+
+private fun JsonObject.toTvDetails(address: TvAddress?): WorkDetails.Tv? {
+    val showId = string("showId") ?: address?.showId ?: return null
+    val level = when (string("level")) {
+        "show" -> TvLevel.SHOW
+        "season" -> TvLevel.SEASON
+        "episode" -> TvLevel.EPISODE
+        else -> address?.level ?: return null
+    }
+    val showTitle = string("showTitle") ?: string("title").orEmpty()
+    return WorkDetails.Tv(
+        level = level,
+        showId = showId,
+        showTitle = showTitle,
+        seasonNumber = int("seasonNumber") ?: address?.seasonNumber,
+        episodeNumber = int("episodeNumber") ?: address?.episodeNumber,
+        title = string("title") ?: showTitle,
+        overview = string("overview"),
+        posterUrl = tmdbImageUrl(string("posterPath"), "w342"),
+        stillUrl = tmdbImageUrl(string("stillPath"), "w300"),
+        backdropUrl = tmdbImageUrl(string("backdropPath"), "w780"),
+        airDate = string("airDate"),
+        runtimeMinutes = int("runtime")?.takeIf { it > 0 },
+        genres = stringList("genres"),
+        creators = stringList("creators"),
+        networks = stringList("networks"),
+        castNames = stringList("castNames").ifEmpty { objectList("actors").mapNotNull { it.string("name") } },
+        status = string("status"),
+        numberOfSeasons = int("numberOfSeasons"),
+        seasons = objectList("seasons").mapNotNull { season ->
+            val number = season.int("seasonNumber") ?: return@mapNotNull null
+            TvSeasonSummary(
+                seasonNumber = number,
+                name = season.string("name") ?: "Season $number",
+                episodeCount = season.int("episodeCount") ?: 0,
+                airDate = season.string("airDate"),
+            )
+        },
+        voteAverage = double("voteAverage"),
+        cast = objectList("actors").mapNotNull { actor ->
+            val name = actor.string("name") ?: return@mapNotNull null
+            CastMember(
+                name = name,
+                character = actor.string("character"),
+                profileImageUrl = tmdbImageUrl(actor.string("profilePath"), "w185"),
+            )
+        },
+    )
 }
 
 private fun JsonObject.primitive(key: String): JsonPrimitive? =

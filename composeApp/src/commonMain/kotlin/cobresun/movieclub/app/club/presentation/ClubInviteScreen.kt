@@ -68,6 +68,7 @@ import cobresun.movieclub.app.core.presentation.fadeUpOnAppear
 import cobresun.movieclub.app.core.presentation.rememberReducedMotion
 import cobresun.movieclub.app.core.presentation.platform.rememberShareSheet
 import androidx.compose.material3.SnackbarHostState
+import cobresun.movieclub.app.core.domain.config
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -76,10 +77,7 @@ import org.koin.core.parameter.parametersOf
 import androidx.compose.ui.geometry.Size
 
 /** Web `clubTypeInvite(type).shareText`. */
-internal fun ClubType.inviteShareText() = when (this) {
-    ClubType.MOVIE -> "Join my club and score the movies we watch together."
-    ClubType.BOOK -> "Join my club and score the books we read together."
-}
+internal fun ClubType.inviteShareText() = config.inviteShareText
 
 /**
  * Shown right after creating a club (web `/club/:slug/invite`): "{club} needs

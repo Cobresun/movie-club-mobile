@@ -46,7 +46,9 @@ fun WorkHero(
     facts: List<String>? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val backdrop = (work.details as? WorkDetails.Movie)?.backdropUrl ?: work.imageUrl
+    // An episode's own still makes its backdrop; a show has TMDB's backdrop.
+    val backdrop = (work.details as? WorkDetails.Movie)?.backdropUrl
+        ?: work.stillUrl ?: work.tv?.backdropUrl ?: work.imageUrl
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
     Box(modifier = modifier.fillMaxWidth()) {
         Box(
@@ -79,7 +81,7 @@ fun WorkHero(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = work.title,
+                    text = work.displayTitle,
                     style = MaterialTheme.typography.headlineSmall,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,

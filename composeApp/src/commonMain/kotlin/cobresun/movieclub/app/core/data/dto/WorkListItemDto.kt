@@ -13,6 +13,8 @@ data class WorkListItemDto(
     val imageUrl: String? = null,
     val externalId: String? = null,
     val addedBy: String? = null,
-    /** Discriminated union on `kind` ("movie" | "book"); parsed by `toWorkDetails`. */
+    /** A TV episode's show (web #542); null for everything else. */
+    val parentId: String? = null,
+    /** Discriminated union on `kind` ("movie" | "book" | "tv"); parsed by `toWorkDetails`. */
     val externalData: JsonElement? = null,
 )

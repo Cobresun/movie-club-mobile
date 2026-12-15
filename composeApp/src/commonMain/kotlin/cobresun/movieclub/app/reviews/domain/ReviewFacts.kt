@@ -2,6 +2,8 @@ package cobresun.movieclub.app.reviews.domain
 
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.clubType
+import cobresun.movieclub.app.core.domain.config
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -57,9 +59,10 @@ object ReviewFacts {
      * the target to have a club average (at least one member scored it).
      */
     fun compute(reviews: List<Review>, workId: String): ReviewFact? {
-        val target = reviews.find { it.work.id == workId } ?: return null
+        val target = reviews.find { it.work.id == workId }?.takeIf { it.work.isScoredUnit } ?: return null
         val targetAverage = target.average ?: return null
-        val works = reviews.sortedBy { it.work.addedAt }
+        // A TV club counts episodes: the show scored on its own isn't another one.
+        val works = reviews.filter { it.work.isScoredUnit }.sortedBy { it.work.addedAt }
         val position = works.indexOfFirst { it.work.id == workId } + 1
         val ctx = Ctx(
             target = target,
@@ -69,11 +72,12 @@ object ReviewFacts {
             position = position,
             targetAverage = targetAverage,
             targetYear = utcYear(target.work.addedAt),
-            noun = if (target.work.type == WorkType.BOOK) "book" else "movie",
+            noun = target.work.type.clubType.config.noun,
         )
         val generators = when (target.work.type) {
             WorkType.MOVIE -> MOVIE_GENERATORS
             WorkType.BOOK -> BOOK_GENERATORS
+            WorkType.TV -> TV_GENERATORS
         }
         return generators.firstNotNullOfOrNull { it(ctx) }
     }
@@ -294,4 +298,7 @@ object ReviewFacts {
         allTimeRecord, clubMilestone, pagesMilestone, divisiveRecord, yearRecord, authorRecord,
         oldestBook, longestBook,
     )
+
+    // The media-agnostic generators only: the others read metadata an episode doesn't carry.
+    private val TV_GENERATORS = listOf(allTimeRecord, clubMilestone, divisiveRecord, yearRecord)
 }

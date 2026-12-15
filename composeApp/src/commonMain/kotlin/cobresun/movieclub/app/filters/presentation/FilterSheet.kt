@@ -35,6 +35,8 @@ import androidx.compose.material.icons.outlined.RecentActors
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -229,4 +231,6 @@ internal val FilterIcon.imageVector: ImageVector
         FilterIcon.AUTHOR -> Icons.Outlined.HistoryEdu
         FilterIcon.SUBJECT -> Icons.Outlined.LocalOffer
         FilterIcon.BOOK_LENGTH -> Icons.AutoMirrored.Outlined.MenuBook
+        FilterIcon.SHOW -> Icons.Outlined.Tv
+        FilterIcon.SEASON -> Icons.Outlined.VideoLibrary
     }

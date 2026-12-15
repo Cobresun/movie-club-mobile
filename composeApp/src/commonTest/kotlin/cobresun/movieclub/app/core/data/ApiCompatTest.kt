@@ -14,6 +14,7 @@ import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.TvLevel
 import cobresun.movieclub.app.filters.domain.FilterQuery
 import cobresun.movieclub.app.filters.domain.FilterSelection
 import cobresun.movieclub.app.filters.domain.FilterTarget
@@ -65,8 +66,8 @@ class ApiCompatTest {
 
         assertEquals(4, clubs.size)
         assertEquals(listOf(ClubType.MOVIE, ClubType.BOOK), clubs.take(2).map { it.type })
-        // TV clubs (web #542) and any later type still list; until there are TV views they read as movie clubs.
-        assertEquals(ClubType.MOVIE, clubs[2].type)
+        // TV clubs (web #542) are their own type; a later type still lists, read as a movie club.
+        assertEquals(ClubType.TV, clubs[2].type)
         assertEquals(ClubType.MOVIE, clubs[3].type)
         assertEquals("tv", previews[2].type)
     }
@@ -176,11 +177,22 @@ class ApiCompatTest {
     }
 
     @Test
-    fun tvWorksMapWithoutDetailsButWithTheirPoster() {
+    fun tvEpisodesMapWithTheirShowAndStill() {
         val episode = json.decodeFromString(ListSerializer(ReviewItemDto.serializer()), reviewsJson)[1].toReview(TimeZone.UTC)
-        assertNull(episode.work.details)
+        assertEquals(WorkType.TV, episode.work.type)
+        assertEquals("9", episode.work.parentId)
+        val tv = assertIs<WorkDetails.Tv>(episode.work.details)
+        assertEquals(TvLevel.EPISODE, tv.level)
+        assertEquals("95396", tv.showId)
+        assertEquals(1, tv.seasonNumber)
+        assertEquals(1, tv.episodeNumber)
+        assertEquals("Severance: Good News About Hell", episode.work.displayTitle)
         assertEquals("https://image.tmdb.org/t/p/w342/sev.jpg", episode.work.imageUrl)
-        assertEquals(WorkType.MOVIE, WorkType.from("tv"))
+        assertEquals("https://image.tmdb.org/t/p/w300/still.jpg", episode.work.stillUrl)
+        assertEquals("episode", episode.work.noun)
+        assertTrue(episode.work.isScoredUnit)
+        assertEquals(WorkType.TV, WorkType.from("tv"))
+        assertEquals(WorkType.MOVIE, WorkType.from("podcast"))
     }
 
     @Test

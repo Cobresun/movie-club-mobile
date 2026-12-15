@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +46,9 @@ import cobresun.movieclub.app.core.domain.WorkType
 
 const val POSTER_ASPECT = 2f / 3f
 
+/** A TV episode's still (TMDB's 16:9). */
+const val STILL_ASPECT = 16f / 9f
+
 /**
  * The type of work the posters below show, so a missing cover shows the right
  * icon. Provided per club; a club's works all share its type.
@@ -55,6 +59,7 @@ val LocalWorkType = compositionLocalOf { WorkType.MOVIE }
 fun WorkType.icon(): ImageVector = when (this) {
     WorkType.MOVIE -> Icons.Outlined.Movie
     WorkType.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
+    WorkType.TV -> Icons.Outlined.Tv
 }
 
 /**
@@ -69,11 +74,13 @@ fun Poster(
     shape: Shape = MaterialTheme.shapes.small,
     highlighted: Boolean = false,
     workType: WorkType = LocalWorkType.current,
+    /** Width over height: 2:3 for posters, [STILL_ASPECT] for an episode's still. */
+    aspect: Float = POSTER_ASPECT,
 ) {
     val highlightColor = MaterialTheme.colorScheme.secondary
     Box(
         modifier = modifier
-            .aspectRatio(POSTER_ASPECT)
+            .aspectRatio(aspect)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {

@@ -3,6 +3,8 @@ package cobresun.movieclub.app.core.presentation
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.clubType
+import cobresun.movieclub.app.core.domain.config
 import kotlinx.datetime.LocalDate
 import cobresun.movieclub.app.core.domain.formatRuntime
 import kotlin.math.round
@@ -17,6 +19,7 @@ fun Work.posterSubtitle(): String? {
     val person = when (val d = details) {
         is WorkDetails.Movie -> d.directors.firstOrNull()
         is WorkDetails.Book -> d.authors.firstOrNull()
+        is WorkDetails.Tv -> d.networks.firstOrNull()
         null -> null
     }
     return listOfNotNull(year?.toString(), person).joinToString(" · ").ifBlank { null }
@@ -35,18 +38,18 @@ fun Work.metaFacts(includeTmdbRating: Boolean = true): List<String> = when (val 
         d.pageCount?.let { "$it pages" },
     )
 
+    is WorkDetails.Tv -> listOfNotNull(
+        year?.toString(),
+        d.numberOfSeasons?.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" },
+        d.runtimeMinutes?.let(::formatRuntime),
+    )
+
     null -> listOfNotNull(year?.toString())
 }
 
-/** Singular noun for UI copy. */
+/** One work of this type as a club adds it ("movie", "book", "show"). */
 val WorkType.noun: String
-    get() = when (this) {
-        WorkType.MOVIE -> "movie"
-        WorkType.BOOK -> "book"
-    }
+    get() = clubType.config.addNoun
 
 val WorkType.finishedVerb: String
-    get() = when (this) {
-        WorkType.MOVIE -> "watched"
-        WorkType.BOOK -> "read"
-    }
+    get() = clubType.config.finishedVerb

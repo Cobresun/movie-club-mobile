@@ -59,6 +59,8 @@ import cobresun.movieclub.app.core.presentation.formatShort
 import kotlinx.datetime.LocalDate
 import kotlin.math.round
 import cobresun.movieclub.app.core.domain.formatRuntime
+import cobresun.movieclub.app.core.domain.TvLevel
+import cobresun.movieclub.app.core.domain.episodeCode
 
 /** Web's hero meta line: "1979 · 1h 57m · Horror, Science Fiction" / "1965 · Frank Herbert · 412 pages". */
 internal fun Work.reviewMetaLine(): List<String> = when (val d = details) {
@@ -72,13 +74,32 @@ internal fun Work.reviewMetaLine(): List<String> = when (val d = details) {
         d.authors.takeIf { it.isNotEmpty() }?.joinToString(", "),
         d.pageCount?.let { "$it pages" },
     )
+    // Web `tvDisplay`: an episode leads with its code, then the year; then the
+    // episode's runtime or the show's season count, and the genres.
+    is WorkDetails.Tv -> listOfNotNull(
+        d.takeIf { it.level == TvLevel.EPISODE }?.let { tv ->
+            tv.seasonNumber?.let { s -> tv.episodeNumber?.let { e -> episodeCode(s, e) } }
+        },
+        year?.toString(),
+        d.runtimeMinutes?.takeIf { d.level == TvLevel.EPISODE }?.let(::formatRuntime),
+        d.numberOfSeasons?.takeIf { it > 0 && d.level == TvLevel.SHOW }?.let { if (it == 1) "1 season" else "$it seasons" },
+        d.genres.takeIf { it.isNotEmpty() }?.joinToString(", "),
+    )
     null -> listOfNotNull(year?.toString())
+}
+
+/** The recurring cast from a work's full details, for media that have one. */
+internal fun Work.castMembers(): List<CastMember> = when (val d = details) {
+    is WorkDetails.Movie -> d.cast
+    is WorkDetails.Tv -> d.cast
+    else -> emptyList()
 }
 
 /** The long-form blurb (TMDB overview / book description). */
 internal fun Work.overview(): String? = when (val d = details) {
     is WorkDetails.Movie -> d.overview
     is WorkDetails.Book -> d.description?.stripHtml()
+    is WorkDetails.Tv -> d.overview
     null -> null
 }?.takeIf { it.isNotBlank() }
 
@@ -214,8 +235,9 @@ internal fun DetailsSection(
 ) {
     val movie = work.details as? WorkDetails.Movie
     val book = work.details as? WorkDetails.Book
+    val tv = work.details as? WorkDetails.Tv
     // Movies always qualify (Rotten Tomatoes is a title search); books only with facts to show.
-    if (movie == null && (book == null || (book.firstPublishYear == null && book.subjects.isEmpty()))) return
+    if (movie == null && tv == null && (book == null || (book.firstPublishYear == null && book.subjects.isEmpty()))) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel("Details")
         val facts = buildList<Pair<String, @Composable () -> Unit>> {
@@ -227,6 +249,18 @@ internal fun DetailsSection(
                 add((if (d.size > 1) "Directors" else "Director") to { FactValue(d.joinToString(", ")) })
             }
             book?.firstPublishYear?.let { add("First published" to { FactValue(it.toString()) }) }
+            // Web `TvMetadataGrid`.
+            tv?.airDate?.let { raw ->
+                val date = runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+                add((if (tv.level == TvLevel.EPISODE) "Aired" else "First aired") to { FactValue(date?.formatShort() ?: raw) })
+            }
+            tv?.creators?.takeIf { it.isNotEmpty() }?.let { c ->
+                add((if (c.size > 1) "Creators" else "Creator") to { FactValue(c.joinToString(", ")) })
+            }
+            tv?.networks?.takeIf { it.isNotEmpty() }?.let { n ->
+                add((if (n.size > 1) "Networks" else "Network") to { FactValue(n.joinToString(", ")) })
+            }
+            tv?.status?.let { add("Status" to { FactValue(it) }) }
             movie?.voteAverage?.takeIf { it > 0 }?.let { vote ->
                 add("TMDB rating" to { TmdbRating(round(vote * 10) / 10, tmdbHidden, onRevealTmdb) })
             }

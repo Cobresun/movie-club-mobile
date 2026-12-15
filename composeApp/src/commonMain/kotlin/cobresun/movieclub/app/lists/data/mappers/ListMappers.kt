@@ -13,7 +13,7 @@ import kotlinx.datetime.TimeZone
 fun WorkListDto.toWorkList(): WorkList = WorkList(id = id, title = title, itemCount = itemCount)
 
 fun SourcedListItemDto.toListedWork(timeZone: TimeZone = TimeZone.currentSystemDefault()): ListedWork = ListedWork(
-    work = WorkListItemDto(id, type, title, createdDate, imageUrl, externalId, addedBy, externalData).toWork(timeZone),
+    work = WorkListItemDto(id, type, title, createdDate, imageUrl, externalId, addedBy, externalData = externalData).toWork(timeZone),
     listId = sourceListId,
     listTitle = sourceListTitle,
 )

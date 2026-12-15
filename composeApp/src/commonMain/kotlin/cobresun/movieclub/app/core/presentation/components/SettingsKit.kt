@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tv
+import cobresun.movieclub.app.core.domain.config
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -208,12 +210,10 @@ fun MemberAvatar(
 fun ClubType.icon(): ImageVector = when (this) {
     ClubType.MOVIE -> Icons.Default.Movie
     ClubType.BOOK -> Icons.AutoMirrored.Filled.MenuBook
+    ClubType.TV -> Icons.Default.Tv
 }
 
-fun ClubType.label(): String = when (this) {
-    ClubType.MOVIE -> "Movie club"
-    ClubType.BOOK -> "Book club"
-}
+fun ClubType.label(): String = config.label
 
 /** Small pill label, e.g. "Admin" or "You". */
 @Composable

@@ -478,4 +478,29 @@ class WorkFiltersTest {
         assertTrue(ClubFilters.hasStreaming(ClubType.MOVIE))
         assertFalse(ClubFilters.hasStreaming(ClubType.BOOK))
     }
+
+    private fun episode(id: String, season: Int, network: String, runtime: Int?) = FilterTarget(
+        Work(
+            id = id, type = WorkType.TV, title = "Ep $id", addedAt = "2026-01-01T00:00:00Z", addedDate = null,
+            imageUrl = null, externalId = "100:$season:$id", addedByUserId = null,
+            details = WorkDetails.Tv(
+                level = cobresun.movieclub.app.core.domain.TvLevel.EPISODE, showId = "100", showTitle = "Severance",
+                seasonNumber = season, episodeNumber = id.toInt(), title = "Ep $id", overview = null, posterUrl = null,
+                stillUrl = null, backdropUrl = null, airDate = "2022-02-18", runtimeMinutes = runtime, genres = listOf("Drama"),
+                creators = listOf("Dan Erickson"), networks = listOf(network), castNames = listOf("Adam Scott"), status = null,
+                numberOfSeasons = null, seasons = emptyList(), voteAverage = null,
+            ),
+            parentId = "show",
+        ),
+    )
+
+    @Test
+    fun tvClubsFilterBySeasonRuntimeAndNetwork() {
+        val targets = listOf(episode("1", 1, "Apple TV+", 30), episode("2", 2, "Apple TV+", 55), episode("3", 2, "HBO", 60))
+        assertEquals(listOf("2", "3"), filter(targets, FilterQuery().span("season_number", from = 2.0, to = 2.0), ClubType.TV))
+        assertEquals(listOf("1"), filter(targets, FilterQuery().span("runtime", to = 35.0), ClubType.TV))
+        assertEquals(listOf("3"), filter(targets, FilterQuery().pick("network", "HBO"), ClubType.TV))
+        assertEquals("Season 2", range("season_number", ClubType.TV).format(2.0))
+        assertEquals("episode", ClubFilters.noun(ClubType.TV))
+    }
 }

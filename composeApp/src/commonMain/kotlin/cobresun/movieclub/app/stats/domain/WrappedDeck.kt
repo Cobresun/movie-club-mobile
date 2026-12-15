@@ -292,8 +292,8 @@ private fun deckFor(type: ClubType): List<CardDef> = when (type) {
         intro, pagesTrivia, pagesRead, topPickTriviaCard, topPicks, bottomPicks, mostDivisive, topAuthor,
         hotTakeTriviaCard, hotTakes, tasteTwinsTriviaCard, tasteTwins, closestMatches,
     )
-    // Web TV clubs (no ClubType here yet) get the score-based cards only, with no trivia:
-    // intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches.
+    // Score cards only, no trivia: an episode has no runtime total or person to crown (web #542).
+    ClubType.TV -> listOf(intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches)
 }
 
 fun buildWrappedDeck(ctx: WrappedContext): List<WrappedCard> {
