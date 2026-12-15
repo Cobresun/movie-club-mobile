@@ -234,7 +234,6 @@ class ReviewsViewModel(
         viewModelScope.launch {
             clubRepository.getMembers(clubSlug).onSuccess { members -> _state.update { it.copy(members = members) } }
         }
-        loadMyScoredWorks()
         // Lands in observeFeatures (init), which also follows Club settings' toggles.
         viewModelScope.launch { clubRepository.getFeatures(clubSlug) }
     }
@@ -257,6 +256,9 @@ class ReviewsViewModel(
             // The first load shares the copy the club's other tabs are fetching.
             fetchReviews(refresh = !initial)
             _state.update { it.copy(isRefreshing = false) }
+            // Only score entry reads the member's scores (Score Assist, copying a score from
+            // another club), so they load once the reviews have painted (web #657).
+            if (initial || _state.value.myScoredWorks.isEmpty()) loadMyScoredWorks()
             loadFilterIndexes(refresh = !initial)
         }
     }

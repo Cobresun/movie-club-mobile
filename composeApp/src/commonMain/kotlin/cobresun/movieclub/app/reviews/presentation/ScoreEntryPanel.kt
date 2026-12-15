@@ -29,6 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import cobresun.movieclub.app.reviews.domain.OtherClubScore
+import cobresun.movieclub.app.reviews.domain.OtherClubScores
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +82,8 @@ data class ScoreAssistInput(
     val question: String = "Which did you like more?",
     /** [imageUrl] is a landscape still (an episode), not a poster. */
     val landscape: Boolean = false,
+    /** Everything the member scored, in every club: for the offer to copy one (web #634). */
+    val scoredWorks: List<ScoredWork> = emptyList(),
 )
 
 /**
@@ -107,6 +114,7 @@ internal fun scoreAssistInput(work: Work, scoredWorks: List<ScoredWork>): ScoreA
         pool = ScoreAssist.buildCandidatePool(scoredWorks, target),
         question = if (work.noun == unit) "Which $unit did you like more?" else "Which did you like more?",
         landscape = still != null,
+        scoredWorks = scoredWorks,
     )
 }
 
@@ -137,6 +145,9 @@ fun ScoreEntrySheet(
     var mode by remember { mutableStateOf(ScoreEntryMode.ENTRY) }
     var suggested by remember { mutableStateOf<Double?>(null) }
     var text by remember(workId, existing) { mutableStateOf(existing?.let(ScoreScale::format) ?: "") }
+    val otherClubScores = remember(assist, currentClubSlug, existing) {
+        assist?.let { OtherClubScores.from(it.scoredWorks, it.target.type, it.target.externalId, currentClubSlug, existing) }.orEmpty()
+    }
 
     fun close() {
         scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() }
@@ -198,6 +209,7 @@ fun ScoreEntrySheet(
                     ScoreEntryMode.ENTRY -> ScoreEntryContent(
                         text = text,
                         onTextChange = { text = it },
+                        otherClubScores = otherClubScores,
                         existing = existing,
                         suggested = suggested,
                         showAssist = assist != null && ScoreAssist.isEligible(assist.pool),
@@ -238,6 +250,7 @@ fun ScoreEntrySheet(
 private fun ScoreEntryContent(
     text: String,
     onTextChange: (String) -> Unit,
+    otherClubScores: List<OtherClubScore>,
     existing: Double?,
     suggested: Double?,
     showAssist: Boolean,
@@ -297,6 +310,43 @@ private fun ScoreEntryContent(
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text("Not sure? Compare to decide", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        if (otherClubScores.isNotEmpty()) {
+            // A starting point only: the dial is filled and the member still saves, so a
+            // score that should differ between clubs is one keystroke away.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                otherClubScores.forEach { other ->
+                    val value = ScoreScale.format(other.score)
+                    Surface(
+                        onClick = {
+                            haptics.performTick()
+                            onTextChange(value)
+                        },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.heightIn(min = 40.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(
+                                "Use your $value from ${other.clubName}",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
