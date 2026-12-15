@@ -19,8 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,8 +43,15 @@ data class WorkSearchState(
     /** Null until the Recommended tab is first shown. */
     val recommendations: AsyncResult<List<WorkSearchResult>>? = null,
     val browse: Map<String, BrowseState> = emptyMap(),
-    /** Null while the query is blank. */
+    /**
+     * Null while the query is blank. A new search keeps the last answer here until
+     * its own lands (web #688), so the grid never empties between keystrokes.
+     */
     val results: AsyncResult<List<WorkSearchResult>>? = null,
+    /** The trimmed query of the latest search sent; typing runs ahead of it until the debounce fires. */
+    val searchedQuery: String = "",
+    /** A search is in flight. */
+    val isSearching: Boolean = false,
     val errorMessage: String? = null,
 ) {
     val showingRecommendations: Boolean get() = offersRecommendations && recommendedSelected
@@ -54,6 +60,12 @@ data class WorkSearchState(
     val selectedBrowse: BrowseState? get() = if (showingRecommendations) null else selectedTab?.let { browse[it] }
 
     val selectedTabLabel: String? get() = tabs.firstOrNull { it.key == selectedTab }?.label
+
+    /** Typed but not searched yet, or a search in flight (web `searching`). */
+    fun isSearching(typed: String): Boolean {
+        val q = typed.trim()
+        return q.isNotEmpty() && (q != searchedQuery || isSearching)
+    }
 }
 
 /**
@@ -67,17 +79,21 @@ class WorkSearchViewModel(
     private val _state = MutableStateFlow(WorkSearchState())
     val state = _state.asStateFlow()
 
-    private val queries = MutableStateFlow("")
+    // Every keystroke, not just distinct values: "alien", cleared, "alien" again must search again.
+    private val queries = MutableSharedFlow<String>(extraBufferCapacity = 64)
     private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
             queries
                 .map { it.trim() }
-                .drop(1)
-                .debounce(350)
-                .distinctUntilChanged()
-                .collect { runSearch(it) }
+                // Wait for a pause in typing (web #688): a search per keystroke swaps the grid out each time.
+                .debounce(SEARCH_DEBOUNCE_MS)
+                // Clearing resets the search at once, so the same text typed back must still run.
+                .collect { query ->
+                    val current = _state.value
+                    if (query != current.searchedQuery || current.results == null) runSearch(query)
+                }
         }
     }
 
@@ -97,6 +113,8 @@ class WorkSearchViewModel(
                 workType = type,
                 query = "",
                 results = null,
+                searchedQuery = "",
+                isSearching = false,
                 errorMessage = null,
                 tabs = tabs,
                 selectedTab = it.selectedTab?.takeIf { key -> keepBrowse && tabs.any { t -> t.key == key } } ?: tabs.firstOrNull()?.key,
@@ -106,7 +124,7 @@ class WorkSearchViewModel(
                 recommendedSelected = recommends,
             )
         }
-        queries.value = ""
+        queries.tryEmit("")
         if (recommends) ensureRecommendations() else _state.value.selectedTab?.let { ensureLoaded(it) }
     }
 
@@ -137,8 +155,14 @@ class WorkSearchViewModel(
     }
 
     fun onQueryChange(query: String) {
-        _state.update { it.copy(query = query, results = if (query.isBlank()) null else it.results) }
-        queries.value = query
+        if (query.isBlank()) {
+            // Clearing is instant: drop the results and any search still on its way.
+            searchJob?.cancel()
+            _state.update { it.copy(query = query, results = null, searchedQuery = "", isSearching = false) }
+        } else {
+            _state.update { it.copy(query = query) }
+        }
+        queries.tryEmit(query)
     }
 
     /** The next page of the selected tab (infinite scroll; web "Load More"). */
@@ -204,16 +228,26 @@ class WorkSearchViewModel(
         val type = _state.value.workType ?: return
         searchJob?.cancel()
         if (query.isEmpty()) {
-            _state.update { it.copy(results = null) }
+            _state.update { it.copy(results = null, searchedQuery = "", isSearching = false) }
             return
         }
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(results = AsyncResult.Loading) }
+            // The last results stay up meanwhile; the skeleton only shows when there are none.
+            _state.update {
+                it.copy(
+                    results = it.results.takeIf { r -> r is AsyncResult.Success } ?: AsyncResult.Loading,
+                    searchedQuery = query,
+                    isSearching = true,
+                )
+            }
             when (val result = repository.search(type, query)) {
-                is Result.Success -> _state.update { it.copy(results = AsyncResult.Success(result.data), errorMessage = null) }
+                is Result.Success -> _state.update {
+                    it.copy(results = AsyncResult.Success(result.data), isSearching = false, errorMessage = null)
+                }
                 is Result.Error -> _state.update {
                     it.copy(
                         results = AsyncResult.Error(dataError = result.error),
+                        isSearching = false,
                         errorMessage = result.error.message(type, "search"),
                     )
                 }
@@ -221,6 +255,9 @@ class WorkSearchViewModel(
         }
     }
 }
+
+/** Web `SEARCH_DEBOUNCE_MS`. */
+internal const val SEARCH_DEBOUNCE_MS = 300L
 
 /** Keyless Google Books has a small shared quota; say so rather than a generic rate-limit message. */
 private fun DataError.Remote.message(type: WorkType, action: String): String =

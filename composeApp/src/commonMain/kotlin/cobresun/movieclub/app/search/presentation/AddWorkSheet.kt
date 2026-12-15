@@ -148,7 +148,8 @@ fun AddWorkSheet(
             val recommendedItems = (recommendations as? AsyncResult.Success)?.data.orEmpty()
                 .filter { it.title.contains(query, ignoreCase = true) }
             val searchItems = (state.results as? AsyncResult.Success)?.data.orEmpty()
-            val loadingSearch = state.results is AsyncResult.Loading
+            // Typed but not searched yet, or in flight: the last results stay meanwhile (web #688).
+            val loadingSearch = state.isSearching(queryText)
             val loadingBrowse = browse?.results is AsyncResult.Loading
 
             // Infinite scroll: fetch the next page as the end of the grid comes into view.
@@ -222,7 +223,9 @@ fun AddWorkSheet(
                 if (query.isNotEmpty()) {
                     when (val results = state.results) {
                         is AsyncResult.Loading -> fullSpan("search-loading") { CardSkeleton() }
-                        is AsyncResult.Error -> fullSpan("search-error") {
+                        is AsyncResult.Error -> if (loadingSearch) {
+                            fullSpan("search-loading") { CardSkeleton() }
+                        } else fullSpan("search-error") {
                             ErrorState(
                                 message = state.errorMessage ?: "Search is unavailable right now.",
                                 onRetry = viewModel::retry,
@@ -230,9 +233,13 @@ fun AddWorkSheet(
                         }
                         is AsyncResult.Success -> if (results.data.isNotEmpty()) {
                             fullSpan("search-header") { SectionLabel("Search", Modifier.padding(horizontal = 4.dp)) }
-                            resultCards(searchItems, "search", existingExternalIds, statusLabels, stagger, onPick, staggerKey = "search-$query")
+                            // Each card rises in once: one still there after the next search holds still.
+                            resultCards(searchItems, "search", existingExternalIds, statusLabels, stagger, onPick)
+                        } else if (loadingSearch) {
+                            fullSpan("search-loading") { CardSkeleton() }
                         }
-                        null -> Unit
+                        // Typed before the first search went out.
+                        null -> if (loadingSearch) fullSpan("search-loading") { CardSkeleton() }
                     }
                 }
 
