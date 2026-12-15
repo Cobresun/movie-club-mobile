@@ -44,7 +44,6 @@ import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.core.presentation.components.SectionLabel
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.reviews.domain.LevelScores
-import cobresun.movieclub.app.reviews.domain.ReviewTree
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -106,7 +105,8 @@ internal fun ClubScores(
                     add(
                         ScoreTile(
                             "member_${m.id}", m.id, m.name.trim().substringBefore(' ').ifBlank { m.name }, m.imageUrl,
-                            if (averaged) ReviewTree.roundToTenth(it.value) else it.value,
+                            // Two places like any score (web `scoreEntries`), so it agrees with the average.
+                            it.value,
                             averaged,
                         )
                     )
