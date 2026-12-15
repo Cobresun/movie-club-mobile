@@ -13,6 +13,13 @@ data class ReviewItemDto(
     val createdDate: String,
     val imageUrl: String? = null,
     val externalId: String? = null,
+    /** Who put the work up for review (web #619); null when nobody in particular did. */
+    val addedBy: String? = null,
+    /**
+     * The work this is a child of: a TV episode's show (web #542). A child is on the
+     * reviews list only through its parent, so it is not a review row of its own.
+     */
+    val parentId: String? = null,
     val scores: Map<String, ScoreDto> = emptyMap(),
     val externalData: JsonElement? = null,
 )
@@ -39,22 +46,26 @@ data class ListInsertBodyDto(
 )
 
 @Serializable
-data class ReviewsListIdDto(val id: String)
-
-@Serializable
 data class CommentDto(
     val id: String,
     val workId: String,
     val userId: String,
     val userName: String = "",
     val userImage: String? = null,
-    val content: String,
+    /** Empty when the comment is only a GIF. */
+    val content: String = "",
+    /** A GIPHY id (web #692); see `ReviewComment.gifUrl`. */
+    val gifId: String? = null,
     val createdDate: String,
     val spoiler: Boolean = false,
 )
 
+/**
+ * Add and edit bodies. An edit replaces text and GIF together: leaving [gifId] out
+ * removes the comment's GIF, so edits pass the GIF they keep. The server needs text or a GIF.
+ */
 @Serializable
-data class CommentBodyDto(val content: String, val spoiler: Boolean)
+data class CommentBodyDto(val content: String, val spoiler: Boolean, val gifId: String? = null)
 
 @Serializable
 data class DiscussionQuestionsDto(val questions: List<String> = emptyList())

@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.data.repository
 
+import cobresun.movieclub.app.core.data.ClubPreviews
 import cobresun.movieclub.app.core.data.OfflineKeys
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.readThrough
@@ -50,9 +51,10 @@ class ReviewsRepositoryImpl(
     private val dataSource: ReviewsDataSource,
     private val caches: SessionCaches,
     private val outbox: ScoreOutbox,
+    private val previews: ClubPreviews,
 ) : ReviewsRepository, ReviewCommentsRepository {
     private suspend fun reviewsListId(clubSlug: String): Result<String, DataError.Remote> =
-        caches.reviewsListId.get(clubSlug) { dataSource.getReviewsListId(clubSlug).map { it.id } }
+        previews.reviewsListId(clubSlug)
 
     override suspend fun getMyScoredWorks(): Result<List<ScoredWork>, DataError.Remote> =
         caches.offline.readThrough(OfflineKeys.MY_SCORES, ListSerializer(MemberScoredWorkDto.serializer())) {
@@ -79,7 +81,8 @@ class ReviewsRepositoryImpl(
 
     private suspend fun List<ReviewItemDto>.toReviews(): List<Review> = withContext(Dispatchers.Default) {
         val zone = TimeZone.currentSystemDefault()
-        map { it.toReview(zone) }.sortedByDescending { it.work.addedAt }
+        // TV episodes (children) belong to their show's row; this app has no TV views yet.
+        filter { it.parentId == null }.map { it.toReview(zone) }.sortedByDescending { it.work.addedAt }
     }
 
     override suspend fun addReview(clubSlug: String, work: NewWork): Result<Unit, DataError.Remote> =
@@ -188,8 +191,9 @@ class ReviewsRepositoryImpl(
         workId: String,
         content: String,
         spoiler: Boolean,
+        gifId: String?,
     ): Result<Unit, DataError.Remote> =
-        dataSource.addComment(clubSlug, workId, CommentBodyDto(content.trim(), spoiler))
+        dataSource.addComment(clubSlug, workId, CommentBodyDto(content.trim(), spoiler, gifId))
 
     override suspend fun editComment(
         clubSlug: String,
@@ -197,8 +201,9 @@ class ReviewsRepositoryImpl(
         commentId: String,
         content: String,
         spoiler: Boolean,
+        gifId: String?,
     ): Result<Unit, DataError.Remote> =
-        dataSource.editComment(clubSlug, workId, commentId, CommentBodyDto(content.trim(), spoiler))
+        dataSource.editComment(clubSlug, workId, commentId, CommentBodyDto(content.trim(), spoiler, gifId))
 
     override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String): Result<Unit, DataError.Remote> =
         dataSource.deleteComment(clubSlug, workId, commentId)

@@ -226,7 +226,6 @@ fun ReviewsScreen(
                 detail = detail,
                 members = state.members,
                 currentUserId = state.currentUserId,
-                discussionQuestionsEnabled = state.discussionQuestionsEnabled,
                 scoredWorks = state.myScoredWorks,
                 clubSlug = state.clubSlug,
                 revealed = state.isRevealed(review),

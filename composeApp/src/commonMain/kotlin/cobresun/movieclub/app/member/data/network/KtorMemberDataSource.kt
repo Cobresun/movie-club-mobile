@@ -9,7 +9,7 @@ import cobresun.movieclub.app.core.domain.Constants.BASE_URL
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.member.data.dto.ChangePasswordRequestDto
-import cobresun.movieclub.app.member.data.dto.ClubDto
+import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
 import cobresun.movieclub.app.member.data.dto.CreateClubRequestDto
 import cobresun.movieclub.app.member.data.dto.CreateClubResponseDto
 import cobresun.movieclub.app.member.data.dto.PasswordResetRequestDto
@@ -43,8 +43,8 @@ class KtorMemberDataSource(
         }
     }
 
-    override suspend fun getClubs(): Result<List<ClubDto>, DataError.Remote> {
-        return safeCall<List<ClubDto>> {
+    override suspend fun getClubs(): Result<List<ClubPreviewDto>, DataError.Remote> {
+        return safeCall<List<ClubPreviewDto>> {
             httpClient.get("$BASE_URL/api/member/clubs")
         }
     }

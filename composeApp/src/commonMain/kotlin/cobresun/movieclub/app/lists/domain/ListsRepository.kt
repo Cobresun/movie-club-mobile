@@ -20,6 +20,15 @@ data class ListedWork(
 )
 
 /**
+ * The club-wide Up Next pick: its id, and the work as it sits on the topmost user list
+ * it is on ([work] is null when it's on none, e.g. it has been reviewed since).
+ */
+data class UpNext(
+    val workId: String?,
+    val work: ListedWork? = null,
+)
+
+/**
  * Club lists, their items and the club-wide "Up Next" pointer.
  * All operations address the club by slug.
  */
@@ -69,7 +78,7 @@ interface ListsRepository {
     /** Id of the hidden reviews system list. */
     suspend fun getReviewsListId(clubSlug: String): Result<String, DataError.Remote>
 
-    /** The club-wide "Up Next" work id, or null when unset. Pass null to [setUpNext] to clear it. */
-    suspend fun getUpNext(clubSlug: String, refresh: Boolean = false): Result<String?, DataError.Remote>
+    /** The club-wide "Up Next" pick ([UpNext.workId] null when unset). Pass null to [setUpNext] to clear it. */
+    suspend fun getUpNext(clubSlug: String, refresh: Boolean = false): Result<UpNext, DataError.Remote>
     suspend fun setUpNext(clubSlug: String, workId: String?): Result<Unit, DataError.Remote>
 }

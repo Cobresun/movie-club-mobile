@@ -51,6 +51,7 @@ fun ReviewItemDto.toReview(timeZone: TimeZone = TimeZone.currentSystemDefault())
         createdDate = createdDate,
         imageUrl = imageUrl,
         externalId = externalId,
+        addedBy = addedBy,
         externalData = externalData,
     ).toWork(timeZone)
 
@@ -100,4 +101,5 @@ fun CommentDto.toReviewComment(timeZone: TimeZone = TimeZone.currentSystemDefaul
         createdDate = parseLocalDate(createdDate, timeZone),
         spoiler = spoiler,
         createdAt = createdDate,
+        gifId = gifId?.takeIf { it.isNotBlank() },
     )

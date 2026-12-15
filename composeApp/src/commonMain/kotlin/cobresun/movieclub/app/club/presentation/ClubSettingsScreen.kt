@@ -35,7 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material3.CircularProgressIndicator
@@ -387,13 +387,14 @@ private fun LazyListScope.settingsSection(
                 )
             }
             SettingsDivider()
+            // AI discussion questions are on for every club now (web #625); fun facts took the toggle.
             FeatureRow(
-                title = "AI discussion questions",
-                description = "Adds a button on each review that drafts questions to spark conversation.",
-                icon = Icons.Default.Forum,
-                checked = features?.discussionQuestions == true,
+                title = "Fun facts & trivia",
+                description = "AI-generated trivia and behind-the-scenes reveals about each reviewed title, alongside the discussion questions.",
+                icon = Icons.Default.Lightbulb,
+                checked = features?.funFacts == true,
                 enabled = features != null,
-                onCheckedChange = { onAction(ClubSettingsAction.OnToggleDiscussionQuestions(it)) },
+                onCheckedChange = { onAction(ClubSettingsAction.OnToggleFunFacts(it)) },
             )
         }
     }

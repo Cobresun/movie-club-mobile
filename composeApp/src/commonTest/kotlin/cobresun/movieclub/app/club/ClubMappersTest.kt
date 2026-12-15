@@ -1,14 +1,15 @@
 package cobresun.movieclub.app.club
 
-import cobresun.movieclub.app.club.data.dto.ClubFeaturesDto
-import cobresun.movieclub.app.club.data.dto.ClubSettingsDto
+import cobresun.movieclub.app.core.data.dto.ClubFeaturesDto
+import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
+import cobresun.movieclub.app.core.data.dto.ClubSettingsDto
+import cobresun.movieclub.app.core.data.toClubFeatures
 import cobresun.movieclub.app.club.data.dto.MemberDto
 import cobresun.movieclub.app.club.data.mappers.toDomain
 import cobresun.movieclub.app.core.data.parseServerMessage
 import cobresun.movieclub.app.club.domain.ClubFeatures
 import cobresun.movieclub.app.club.domain.MemberRole
 import cobresun.movieclub.app.core.domain.ClubType
-import cobresun.movieclub.app.member.data.dto.ClubDto
 import cobresun.movieclub.app.member.data.mappers.toClub
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -31,14 +32,14 @@ class ClubMappersTest {
     @Test
     fun settingsDecodeWithDefaults() {
         val dto = json.decodeFromString(ClubSettingsDto.serializer(), """{"features":{"awards":true}}""")
-        assertEquals(ClubFeatures(awards = true, discussionQuestions = false), dto.features.toDomain())
-        assertEquals(ClubFeatures(), ClubFeaturesDto().toDomain())
+        assertEquals(ClubFeatures(awards = true, funFacts = false), dto.features.toClubFeatures())
+        assertEquals(ClubFeatures(), ClubFeaturesDto().toClubFeatures())
     }
 
     @Test
     fun clubTypeMapping() {
-        assertEquals(ClubType.BOOK, ClubDto("1", "Books", "books", "book").toClub().type)
-        assertEquals(ClubType.MOVIE, ClubDto("1", "Films", "films", null).toClub().type)
+        assertEquals(ClubType.BOOK, ClubPreviewDto("1", "Books", "books", type = "book").toClub().type)
+        assertEquals(ClubType.MOVIE, ClubPreviewDto("1", "Films", "films", type = null).toClub().type)
     }
 
     @Test

@@ -24,11 +24,11 @@ class CommentThreadTest {
         var pendingAdd: CompletableDeferred<Unit>? = null
 
         override suspend fun getComments(clubSlug: String, workId: String) = Result.Success(comments)
-        override suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean): Result<Unit, DataError.Remote> {
+        override suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean, gifId: String?): Result<Unit, DataError.Remote> {
             pendingAdd?.await()
             return addResult
         }
-        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean) =
+        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean, gifId: String?) =
             Result.Success(Unit)
         override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String) = deleteResult
     }

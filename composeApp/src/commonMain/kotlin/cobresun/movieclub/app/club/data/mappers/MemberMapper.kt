@@ -1,11 +1,11 @@
 package cobresun.movieclub.app.club.data.mappers
 
-import cobresun.movieclub.app.club.data.dto.ClubFeaturesDto
 import cobresun.movieclub.app.club.data.dto.InviteInfoDto
 import cobresun.movieclub.app.club.data.dto.MemberDto
-import cobresun.movieclub.app.club.domain.ClubFeatures
 import cobresun.movieclub.app.club.domain.InviteInfo
 import cobresun.movieclub.app.club.domain.MemberRole
+import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
+import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.member.domain.Member
 
 fun MemberDto.toDomain(): Member {
@@ -18,6 +18,14 @@ fun MemberDto.toDomain(): Member {
     )
 }
 
-fun ClubFeaturesDto.toDomain() = ClubFeatures(awards = awards, discussionQuestions = discussionQuestions)
+fun InviteInfoDto.toDomain() = InviteInfo(clubId = clubId, clubName = clubName, slug = slug, type = ClubType.from(type))
 
-fun InviteInfoDto.toDomain() = InviteInfo(clubId = clubId, clubName = clubName, slug = slug)
+/** The preview part of an invite, so joining can carry the club's list id and settings. */
+fun InviteInfoDto.toPreview() = ClubPreviewDto(
+    clubId = clubId,
+    clubName = clubName,
+    slug = slug,
+    type = type,
+    reviewsListId = reviewsListId,
+    settings = settings,
+)

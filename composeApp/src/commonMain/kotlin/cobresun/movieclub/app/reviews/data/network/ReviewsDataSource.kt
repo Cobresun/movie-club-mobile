@@ -11,7 +11,6 @@ import cobresun.movieclub.app.reviews.data.dto.ListInsertBodyDto
 import cobresun.movieclub.app.reviews.data.dto.AddedDateBodyDto
 import cobresun.movieclub.app.reviews.data.dto.MemberScoredWorkDto
 import cobresun.movieclub.app.reviews.data.dto.ReviewItemDto
-import cobresun.movieclub.app.reviews.data.dto.ReviewsListIdDto
 import cobresun.movieclub.app.reviews.data.dto.ScoreCreateDto
 import cobresun.movieclub.app.reviews.data.dto.ScoreDto
 import cobresun.movieclub.app.reviews.data.dto.SharedReviewDto
@@ -28,7 +27,6 @@ interface ReviewsDataSource {
     suspend fun getReviews(clubSlug: String): Result<List<ReviewItemDto>, DataError.Remote>
     suspend fun updateAddedDate(clubSlug: String, listId: String, workId: String, body: AddedDateBodyDto): Result<Unit, DataError.Remote>
     suspend fun getMyScores(): Result<List<MemberScoredWorkDto>, DataError.Remote>
-    suspend fun getReviewsListId(clubSlug: String): Result<ReviewsListIdDto, DataError.Remote>
     suspend fun addToList(clubSlug: String, listId: String, body: ListInsertBodyDto): Result<Unit, DataError.Remote>
     suspend fun removeFromList(clubSlug: String, listId: String, workId: String): Result<Unit, DataError.Remote>
     suspend fun createScore(clubSlug: String, body: ScoreCreateDto): Result<Unit, DataError.Remote>
@@ -57,9 +55,6 @@ class KtorReviewsDataSource(
 
     override suspend fun getMyScores(): Result<List<MemberScoredWorkDto>, DataError.Remote> =
         safeCall { httpClient.get("$BASE_URL/api/member/scores") }
-
-    override suspend fun getReviewsListId(clubSlug: String): Result<ReviewsListIdDto, DataError.Remote> =
-        safeCall { httpClient.get("${club(clubSlug)}/list/reviews-id") }
 
     override suspend fun addToList(clubSlug: String, listId: String, body: ListInsertBodyDto): Result<Unit, DataError.Remote> =
         safeCall { httpClient.post("${club(clubSlug)}/list/$listId/items") { setBody(body) } }

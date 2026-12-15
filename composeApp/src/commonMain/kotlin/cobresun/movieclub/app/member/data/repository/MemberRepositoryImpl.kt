@@ -1,12 +1,13 @@
 package cobresun.movieclub.app.member.data.repository
 
 import cobresun.movieclub.app.core.domain.ApiError
+import cobresun.movieclub.app.core.data.ClubPreviews
 import cobresun.movieclub.app.core.data.OfflineKeys
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.readThrough
 import cobresun.movieclub.app.core.data.saved
 import cobresun.movieclub.app.club.data.dto.MemberDto
-import cobresun.movieclub.app.member.data.dto.ClubDto
+import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
 import kotlinx.serialization.builtins.ListSerializer
 import cobresun.movieclub.app.core.domain.Club
 import cobresun.movieclub.app.core.domain.ClubType
@@ -26,8 +27,9 @@ import cobresun.movieclub.app.member.domain.MemberRepository
 class MemberRepositoryImpl(
     private val memberDataSource: MemberDataSource,
     private val caches: SessionCaches,
+    private val previews: ClubPreviews,
 ) : MemberRepository, AccountRepository {
-    private val clubsSerializer = ListSerializer(ClubDto.serializer())
+    private val clubsSerializer = ListSerializer(ClubPreviewDto.serializer())
 
     override suspend fun getMember(refresh: Boolean): Result<Member, DataError.Remote> =
         caches.me.get(Unit, refresh) {
@@ -37,8 +39,11 @@ class MemberRepositoryImpl(
 
     override suspend fun getClubs(refresh: Boolean): Result<List<Club>, DataError.Remote> =
         caches.clubs.get(Unit, refresh) {
-            caches.offline.readThrough(OfflineKeys.CLUBS, clubsSerializer) { memberDataSource.getClubs() }
-                .map { clubDtos -> clubDtos.map { it.toClub() } }
+            // Each entry carries its club's reviews list id and settings, so opening a club
+            // from the list needs no requests for them.
+            caches.offline.readThrough(OfflineKeys.CLUBS, clubsSerializer) {
+                memberDataSource.getClubs().onSuccess { previews.remember(it) }
+            }.map { clubDtos -> clubDtos.map { it.toClub() } }
         }
 
     override suspend fun savedMember(): Member? = caches.me.saved(Unit) {

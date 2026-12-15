@@ -52,6 +52,8 @@ private fun bestPosterUrl(imageUrl: String?, externalData: JsonElement?): String
     val url = when (obj?.string("kind")) {
         "movie" -> tmdbImageUrl(obj.string("poster_path"), "w342") ?: imageUrl
         "book" -> imageUrl?.takeIf { it.isNotBlank() } ?: obj.string("coverUrl")
+        // TV clubs (web #542): an episode has its own still, a show its poster.
+        "tv" -> tmdbImageUrl(obj.string("posterPath") ?: obj.string("stillPath"), "w342") ?: imageUrl
         else -> imageUrl
     }
     return url?.takeIf { it.isNotBlank() && !it.endsWith("null") }?.replace("http://", "https://")
@@ -67,7 +69,9 @@ fun JsonElement?.toWorkDetails(): WorkDetails? {
             runtimeMinutes = obj.int("runtime")?.takeIf { it > 0 },
             genres = obj.stringList("genres"),
             directors = obj.objectList("directors").mapNotNull { it.string("name") },
-            castNames = obj.stringList("castNames"),
+            // Bulk payloads leave cast names out (web #663: the filter loads `list/cast-names`);
+            // the details endpoint has the full cast instead.
+            castNames = obj.stringList("castNames").ifEmpty { obj.objectList("actors").mapNotNull { it.string("name") } },
             majorCastNames = obj.stringList("majorCastNames"),
             productionCompanies = obj.stringList("production_companies"),
             voteAverage = obj.double("vote_average"),

@@ -24,6 +24,7 @@ import cobresun.movieclub.app.core.data.AppearanceSettingsImpl
 import cobresun.movieclub.app.core.data.HttpClientFactory
 import cobresun.movieclub.app.core.data.LastClubStoreImpl
 import cobresun.movieclub.app.core.data.OfflineStore
+import cobresun.movieclub.app.core.data.ClubPreviews
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.SessionCookieStorage
 import cobresun.movieclub.app.core.data.SessionCookieStorageImpl
@@ -97,6 +98,7 @@ expect val platformModule: Module
 val coreModule = module {
     // Session-scoped copies of club reads, shared by the repositories below
     singleOf(::SessionCaches)
+    singleOf(::ClubPreviews)
     single<SessionCookieStorage> { SessionCookieStorageImpl(get()) } // lambda: keeps the default clock
     single { HttpClientFactory.create(get(), get(), get()) }
     singleOf(::LastClubStoreImpl) { bind<LastClubStore>() }

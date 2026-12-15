@@ -90,7 +90,6 @@ fun ReviewDetailSheet(
     detail: ReviewDetailState,
     members: List<Member>,
     currentUserId: String?,
-    discussionQuestionsEnabled: Boolean,
     scoredWorks: List<ScoredWork>,
     clubSlug: String?,
     /** False hides everyone else's scores and the average until you score or reveal. */
@@ -206,9 +205,7 @@ fun ReviewDetailSheet(
                     onRetry = { onAction(ReviewsAction.RetryComments) },
                 )
 
-                if (discussionQuestionsEnabled) {
-                    DiscussionQuestions(detail.questions, noun) { onAction(ReviewsAction.GenerateQuestions) }
-                }
+                DiscussionQuestions(detail.questions, noun) { onAction(ReviewsAction.GenerateQuestions) }
 
                 // Deliberately tucked at the end: rare and destructive, so no sticky prominence.
                 TextButton(

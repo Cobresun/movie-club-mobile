@@ -3,6 +3,7 @@ package cobresun.movieclub.app.core.data
 import cobresun.movieclub.app.club.domain.ClubFeatures
 import cobresun.movieclub.app.core.domain.Club
 import cobresun.movieclub.app.lists.domain.ListedWork
+import cobresun.movieclub.app.lists.domain.UpNext
 import cobresun.movieclub.app.member.domain.Member
 import cobresun.movieclub.app.reviews.domain.Review
 import kotlin.time.Duration
@@ -27,8 +28,10 @@ class SessionCaches(val offline: OfflineStore) {
 
     // Other members change these all the time: a tab shown a minute later asks again.
     val reviews = KeyedCache<String, List<Review>>(60.seconds)
-    val upNext = KeyedCache<String, String?>(60.seconds)
+    val upNext = KeyedCache<String, UpNext>(60.seconds)
     val allItems = KeyedCache<String, List<ListedWork>>(60.seconds)
+    /** Cast names by external id for every work on the club's lists (`list/cast-names`). */
+    val castNames = KeyedCache<String, Map<String, List<String>>>(60.seconds)
 
     /** Id of a club's hidden reviews list; it never changes. */
     val reviewsListId = KeyedCache<String, String>(Duration.INFINITE)
@@ -38,6 +41,7 @@ class SessionCaches(val offline: OfflineStore) {
         reviews.invalidate(slug)
         upNext.invalidate(slug)
         allItems.invalidate(slug)
+        castNames.invalidate(slug)
     }
 
     /**
@@ -52,6 +56,7 @@ class SessionCaches(val offline: OfflineStore) {
         reviews.invalidateAll()
         upNext.invalidateAll()
         allItems.invalidateAll()
+        castNames.invalidateAll()
     }
 
     /** The club is gone or renamed for this user: forget everything kept under [slug]. */
@@ -72,6 +77,7 @@ class SessionCaches(val offline: OfflineStore) {
         reviews.clear()
         upNext.clear()
         allItems.clear()
+        castNames.clear()
         reviewsListId.clear()
     }
 }
@@ -90,6 +96,7 @@ object OfflineKeys {
     fun listItems(slug: String, listId: String) = club(slug) + "list/" + listId
     fun allItems(slug: String) = club(slug) + "all-items"
     fun cast(slug: String) = club(slug) + "cast"
+    fun castNames(slug: String) = club(slug) + "cast-names"
     fun workDetails(slug: String, workId: String) = club(slug) + "work/" + workId + "/details"
     fun comments(slug: String, workId: String) = club(slug) + "work/" + workId + "/comments"
 }

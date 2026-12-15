@@ -67,13 +67,23 @@ interface ReviewsRepository {
 /** Comments members leave on a reviewed work. Only the author may edit or delete. */
 interface ReviewCommentsRepository {
     suspend fun getComments(clubSlug: String, workId: String): Result<List<ReviewComment>, DataError.Remote>
-    suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean): Result<Unit, DataError.Remote>
+    /** A comment is text, a GIF ([gifId], a GIPHY id), or both. */
+    suspend fun addComment(
+        clubSlug: String,
+        workId: String,
+        content: String,
+        spoiler: Boolean,
+        gifId: String? = null,
+    ): Result<Unit, DataError.Remote>
+
+    /** Replaces text and GIF together: a null [gifId] removes the comment's GIF. */
     suspend fun editComment(
         clubSlug: String,
         workId: String,
         commentId: String,
         content: String,
         spoiler: Boolean,
+        gifId: String?,
     ): Result<Unit, DataError.Remote>
 
     suspend fun deleteComment(clubSlug: String, workId: String, commentId: String): Result<Unit, DataError.Remote>

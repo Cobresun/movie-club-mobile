@@ -32,7 +32,7 @@ sealed interface ClubSettingsAction {
     data class OnSaveName(val name: String) : ClubSettingsAction
     data class OnSaveSlug(val slug: String) : ClubSettingsAction
     data class OnToggleAwards(val enabled: Boolean) : ClubSettingsAction
-    data class OnToggleDiscussionQuestions(val enabled: Boolean) : ClubSettingsAction
+    data class OnToggleFunFacts(val enabled: Boolean) : ClubSettingsAction
     data object OnCreateInviteLink : ClubSettingsAction
     data object OnCopyInviteLink : ClubSettingsAction
     data class OnRemoveMember(val member: Member) : ClubSettingsAction
@@ -134,7 +134,7 @@ class ClubSettingsViewModel(
             is ClubSettingsAction.OnSaveName -> saveName(action.name)
             is ClubSettingsAction.OnSaveSlug -> saveSlug(action.slug)
             is ClubSettingsAction.OnToggleAwards -> updateFeatures(awards = action.enabled)
-            is ClubSettingsAction.OnToggleDiscussionQuestions -> updateFeatures(discussion = action.enabled)
+            is ClubSettingsAction.OnToggleFunFacts -> updateFeatures(funFacts = action.enabled)
             ClubSettingsAction.OnCreateInviteLink -> createInvite()
             ClubSettingsAction.OnCopyInviteLink -> copyInvite()
             is ClubSettingsAction.OnRemoveMember -> _state.update { it.copy(memberPendingRemoval = action.member) }
@@ -188,17 +188,17 @@ class ClubSettingsViewModel(
         }
     }
 
-    private fun updateFeatures(awards: Boolean? = null, discussion: Boolean? = null) {
+    private fun updateFeatures(awards: Boolean? = null, funFacts: Boolean? = null) {
         val previous = _state.value.features ?: ClubFeatures()
         // Optimistic: flip immediately, roll back on failure.
         _state.update {
             it.copy(features = previous.copy(
                 awards = awards ?: previous.awards,
-                discussionQuestions = discussion ?: previous.discussionQuestions,
+                funFacts = funFacts ?: previous.funFacts,
             ))
         }
         viewModelScope.launch {
-            clubRepository.updateFeatures(slug, awards, discussion)
+            clubRepository.updateFeatures(slug, awards, funFacts)
                 .onSuccess { f -> _state.update { it.copy(features = f, message = "Settings updated successfully") } }
                 .onError { e ->
                     _state.update { it.copy(features = previous, message = e.toUserMessage("update settings")) }

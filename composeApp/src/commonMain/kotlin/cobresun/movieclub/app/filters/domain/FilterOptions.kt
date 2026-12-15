@@ -9,9 +9,18 @@ import kotlin.math.abs
 
 /**
  * What a filter reads from: the work, plus its club average when it's a review
- * row (null on a watchlist, where nobody has scored it).
+ * row (null on a watchlist, where nobody has scored it), and its cast names from
+ * the club's cast-names index (web #663: bulk payloads no longer carry them), or
+ * null until that has loaded.
  */
-data class FilterTarget(val work: Work, val averageScore: Double? = null)
+data class FilterTarget(
+    val work: Work,
+    val averageScore: Double? = null,
+    val castNames: List<String>? = null,
+)
+
+/** [work]'s entry in a cast-names index keyed by external id (`list/cast-names`). */
+fun Map<String, List<String>>.castNamesOf(work: Work): List<String>? = work.externalId?.let { this[it] }
 
 /** Which glyph a filter section and its chips wear; presentation maps it to an icon. */
 enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH }
@@ -160,8 +169,8 @@ object ClubFilters {
         ChoiceFilterOption(
             key = "actor", label = "Cast", icon = FilterIcon.CAST,
             searchPlaceholder = "Find an actor", order = ChoiceOrder.POPULAR,
-            // Bulk payloads carry names only; full actors come from the details endpoint.
-            values = { it.movie?.castNames.orEmpty() },
+            // Cast names load apart from the works (`list/cast-names`); the filter appears once they arrive.
+            values = { it.castNames ?: it.movie?.castNames.orEmpty() },
         ),
         ChoiceFilterOption(
             key = "company", label = "Studio", icon = FilterIcon.STUDIO,

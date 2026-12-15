@@ -8,6 +8,7 @@ import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.filters.domain.FilterQuery
 import cobresun.movieclub.app.filters.domain.FilterResults
 import cobresun.movieclub.app.filters.domain.FilterTarget
+import cobresun.movieclub.app.filters.domain.castNamesOf
 import cobresun.movieclub.app.filters.domain.computeFilters
 import cobresun.movieclub.app.reviews.domain.ScoredWork
 import kotlinx.datetime.LocalDate
@@ -36,15 +37,17 @@ data class ReviewsState(
     val sortState: ReviewSortState = ReviewSortState(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,
-    val discussionQuestionsEnabled: Boolean = false,
+    /** The club has AI fun facts on (Club settings); discussion questions are always on (web #625). */
+    val funFactsEnabled: Boolean = false,
     val detail: ReviewDetailState? = null,
     /** The user's scores across all clubs, for Score Assist. */
     val myScoredWorks: List<ScoredWork> = emptyList(),
     /** Works whose club scores were revealed by hand this visit (web keeps these in memory too). */
     val revealedWorkIds: Set<String> = emptySet(),
-    /** The club's Up Next pointer and every user-list item, to find the pinned work. */
-    val upNextWorkId: String? = null,
-    val listedWorks: List<ListedWork> = emptyList(),
+    /** The club's Up Next pick, as `/nextWork` returns it with its list (web #657). */
+    val upNextWork: ListedWork? = null,
+    /** Cast names by external id, for the cast filter; empty until they load. */
+    val castNames: Map<String, List<String>> = emptyMap(),
     /** The Up Next work being moved into reviews; keeps its card up, pending, until it lands. */
     val startingUpNext: ListedWork? = null,
     /** Works on their way onto the reviews list: shown as pending cards until the refetch lands. */
@@ -54,13 +57,13 @@ data class ReviewsState(
 ) {
     /**
      * The Up Next card's work, or null when nothing is pinned or it's already
-     * reviewed. `all-items` is in list order, so the first match is the topmost list's copy.
+     * reviewed. The server sends the copy on the topmost user list it is on.
      */
     val upNext: ListedWork?
-        get() = startingUpNext ?: upNextWorkId?.let { id ->
+        get() = startingUpNext ?: upNextWork?.let { item ->
             val reviews = (reviews as? AsyncResult.Success)?.data ?: return null
             val reviewed = memo.get("reviewed-ids", reviews) { reviews.mapTo(HashSet()) { it.work.id } }
-            if (id in reviewed) null else listedWorks.firstOrNull { it.work.id == id }
+            item.takeUnless { it.work.id in reviewed }
         }
 
     fun isRevealed(review: Review): Boolean = ScoreReveal.isRevealed(review, currentUserId, revealedWorkIds)
@@ -69,13 +72,13 @@ data class ReviewsState(
 
     /** Filter bar state for the reviews: offered filters, facets, chips and the matches. */
     val filters: FilterResults<Review>
-        get() = memo.get("filters", reviews, filterQuery, clubType) {
+        get() = memo.get("filters", reviews, filterQuery, clubType, castNames) {
         computeFilters(
             items = (reviews as? AsyncResult.Success)?.data.orEmpty(),
             query = filterQuery,
             clubType = clubType,
             id = { it.work.id },
-            target = { FilterTarget(it.work, it.average) },
+            target = { FilterTarget(it.work, it.average, castNames.castNamesOf(it.work)) },
         )
         }
 

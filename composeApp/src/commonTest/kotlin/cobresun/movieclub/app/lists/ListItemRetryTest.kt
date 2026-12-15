@@ -19,6 +19,7 @@ import cobresun.movieclub.app.core.domain.WorkDetailsRepository
 import cobresun.movieclub.app.reviews.domain.ReviewComment
 import cobresun.movieclub.app.reviews.domain.ReviewCommentsRepository
 import cobresun.movieclub.app.lists.domain.ListsRepository
+import cobresun.movieclub.app.lists.domain.UpNext
 import cobresun.movieclub.app.lists.domain.WorkList
 import cobresun.movieclub.app.lists.presentation.ListsAction
 import cobresun.movieclub.app.lists.presentation.ListsEvent
@@ -85,7 +86,7 @@ class ListItemRetryTest {
             return if (fail) Result.Error(DataError.Remote.NO_INTERNET) else ok(Unit)
         }
         override suspend fun getReviewsListId(clubSlug: String) = ok("reviews")
-        override suspend fun getUpNext(clubSlug: String, refresh: Boolean) = ok<String?>(null)
+        override suspend fun getUpNext(clubSlug: String, refresh: Boolean) = ok(UpNext(workId = null))
         override suspend fun setUpNext(clubSlug: String, workId: String?) = ok(Unit)
     }
 
@@ -118,8 +119,8 @@ class ListItemRetryTest {
     private object NoComments : ReviewCommentsRepository {
         private val ok = Result.Success(Unit)
         override suspend fun getComments(clubSlug: String, workId: String): Result<List<ReviewComment>, DataError.Remote> = Result.Success(emptyList())
-        override suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean) = ok
-        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean) = ok
+        override suspend fun addComment(clubSlug: String, workId: String, content: String, spoiler: Boolean, gifId: String?) = ok
+        override suspend fun editComment(clubSlug: String, workId: String, commentId: String, content: String, spoiler: Boolean, gifId: String?) = ok
         override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String) = ok
     }
 

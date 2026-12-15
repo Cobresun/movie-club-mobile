@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.core.domain.AsyncResult
+import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.mapSuccess
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.NewWork
@@ -199,8 +200,13 @@ class ListsViewModel(
                     }
                 }
             }
-            upNextDeferred.await().onSuccess { id -> _state.update { it.copy(upNextWorkId = id) } }
+            upNextDeferred.await().onSuccess { up -> _state.update { it.copy(upNextWorkId = up.workId) } }
             _state.update { it.copy(isRefreshing = false) }
+            // The cast filter's names load after the lists, never ahead of first paint (web #663).
+            if (_state.value.clubType == ClubType.MOVIE) {
+                workDetailsRepository.getCastNames(clubSlug, refresh = !initial)
+                    .onSuccess { names -> _state.update { it.copy(castNames = names) } }
+            }
         }
     }
 

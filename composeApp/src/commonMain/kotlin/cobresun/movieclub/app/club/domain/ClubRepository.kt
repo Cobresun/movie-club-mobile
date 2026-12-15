@@ -45,7 +45,7 @@ interface ClubRepository {
     suspend fun updateFeatures(
         clubSlug: String,
         awards: Boolean? = null,
-        discussionQuestions: Boolean? = null,
+        funFacts: Boolean? = null,
     ): Result<ClubFeatures, DataError.Remote>
 
     suspend fun getInviteInfo(token: String): Result<InviteInfo, ApiError>

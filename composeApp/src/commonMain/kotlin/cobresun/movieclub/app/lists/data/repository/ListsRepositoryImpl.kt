@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.lists.data.repository
 
+import cobresun.movieclub.app.core.data.ClubPreviews
 import cobresun.movieclub.app.core.data.OfflineKeys
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.readThrough
@@ -25,6 +26,8 @@ import cobresun.movieclub.app.lists.domain.ListsRepository
 import cobresun.movieclub.app.core.domain.NewWork
 import cobresun.movieclub.app.lists.domain.WorkList
 import cobresun.movieclub.app.lists.domain.ListedWork
+import cobresun.movieclub.app.lists.domain.UpNext
+import cobresun.movieclub.app.lists.data.mappers.toUpNext
 import cobresun.movieclub.app.lists.data.mappers.toListedWork
 
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +37,7 @@ import kotlinx.datetime.TimeZone
 class ListsRepositoryImpl(
     private val dataSource: ListsDataSource,
     private val caches: SessionCaches,
+    private val previews: ClubPreviews,
 ) : ListsRepository {
     /** After a write to the club's lists: titles, items, Up Next and reviews may all move. */
     private suspend fun listsChanged(clubSlug: String) = caches.invalidateClubWorks(clubSlug)
@@ -43,8 +47,12 @@ class ListsRepositoryImpl(
     private val allItemsSerializer = ListSerializer(SourcedListItemDto.serializer())
 
     override suspend fun getLists(clubSlug: String): Result<List<WorkList>, DataError.Remote> =
-        caches.offline.readThrough(OfflineKeys.lists(clubSlug), listsSerializer) { dataSource.getLists(clubSlug) }
-            .map { it.toWorkLists() }
+        caches.offline.readThrough(OfflineKeys.lists(clubSlug), listsSerializer) {
+            dataSource.getLists(clubSlug).onSuccess { lists ->
+                // The collection includes the hidden reviews list: no preview request for its id.
+                lists.firstOrNull { it.systemType == REVIEWS_SYSTEM_TYPE }?.let { caches.reviewsListId.put(clubSlug, it.id) }
+            }
+        }.map { it.toWorkLists() }
 
     override suspend fun savedLists(clubSlug: String): List<WorkList>? =
         caches.offline.load(OfflineKeys.lists(clubSlug), listsSerializer)?.toWorkLists()
@@ -121,12 +129,12 @@ class ListsRepositoryImpl(
             .onSuccess { listsChanged(clubSlug) }
 
     override suspend fun getReviewsListId(clubSlug: String): Result<String, DataError.Remote> =
-        caches.reviewsListId.get(clubSlug) { dataSource.getReviewsListId(clubSlug).map { it.id } }
+        previews.reviewsListId(clubSlug)
 
-    override suspend fun getUpNext(clubSlug: String, refresh: Boolean): Result<String?, DataError.Remote> =
+    override suspend fun getUpNext(clubSlug: String, refresh: Boolean): Result<UpNext, DataError.Remote> =
         caches.upNext.get(clubSlug, refresh) {
             caches.offline.readThrough(OfflineKeys.upNext(clubSlug), NextWorkDto.serializer()) { dataSource.getNextWork(clubSlug) }
-                .map { it.workId }
+                .map { it.toUpNext() }
         }
 
     override suspend fun setUpNext(clubSlug: String, workId: String?): Result<Unit, DataError.Remote> {
@@ -136,8 +144,15 @@ class ListsRepositoryImpl(
             dataSource.setNextWork(clubSlug, NextWorkDto(workId))
         }
         return result.onSuccess {
-            caches.upNext.put(clubSlug, workId)
-            caches.offline.save(OfflineKeys.upNext(clubSlug), NextWorkDto.serializer(), NextWorkDto(workId))
+            // The server answers with the work as it sits on its list; ask again rather than guess.
+            if (workId == null) {
+                caches.upNext.put(clubSlug, UpNext(workId = null))
+                caches.offline.save(OfflineKeys.upNext(clubSlug), NextWorkDto.serializer(), NextWorkDto())
+            } else {
+                caches.upNext.invalidate(clubSlug)
+            }
         }
     }
 }
+
+private const val REVIEWS_SYSTEM_TYPE = "reviews"

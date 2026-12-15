@@ -8,6 +8,7 @@ import cobresun.movieclub.app.filters.domain.ClubFilters
 import cobresun.movieclub.app.filters.domain.FilterQuery
 import cobresun.movieclub.app.filters.domain.FilterResults
 import cobresun.movieclub.app.filters.domain.FilterTarget
+import cobresun.movieclub.app.filters.domain.castNamesOf
 import cobresun.movieclub.app.filters.domain.computeFilters
 import cobresun.movieclub.app.core.presentation.UiMessage
 import cobresun.movieclub.app.lists.domain.WorkList
@@ -42,6 +43,8 @@ data class ListsState(
     val detail: ListItemDetailState? = null,
     /** Every item across the user lists, for picking a review in the Add review sheet. */
     val allItems: AsyncResult<List<ListedWork>> = AsyncResult.Loading,
+    /** Cast names by external id, for the cast filter; empty until they load. */
+    val castNames: Map<String, List<String>> = emptyMap(),
     /** Derived values, kept across copies; see [DerivedMemo]. */
     private val memo: DerivedMemo = DerivedMemo(),
 ) {
@@ -66,14 +69,14 @@ data class ListsState(
      * filters are left out, as on web.
      */
     val filters: FilterResults<Work>
-        get() = memo.get("filters", lists, itemsByList, filterQuery, clubType) {
+        get() = memo.get("filters", lists, itemsByList, filterQuery, clubType, castNames) {
         computeFilters(
             items = listsOrEmpty.flatMap { itemsOrEmpty(it.id) },
             query = filterQuery,
             clubType = clubType,
             excludeKeys = ClubFilters.reviewOnlyKeys,
             id = { it.id },
-            target = { FilterTarget(it) },
+            target = { FilterTarget(it, castNames = castNames.castNamesOf(it)) },
         )
         }
 

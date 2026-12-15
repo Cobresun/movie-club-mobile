@@ -52,4 +52,9 @@ data class ReviewComment(
     val spoiler: Boolean,
     /** ISO-8601 instant posted, for "2 hours ago". */
     val createdAt: String? = null,
-)
+    /** A GIPHY id when the comment carries a GIF (web #692); [content] may then be empty. */
+    val gifId: String? = null,
+) {
+    /** The 200px-tall GIPHY rendition a comment shows (web `giphyImageUrl(id, "200")`). */
+    val gifUrl: String? get() = gifId?.let { "https://media.giphy.com/media/$it/200.webp" }
+}

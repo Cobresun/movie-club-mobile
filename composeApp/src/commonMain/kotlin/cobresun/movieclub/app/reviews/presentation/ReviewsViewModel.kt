@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.core.domain.AsyncResult
+import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.NewWork
 import cobresun.movieclub.app.core.domain.Result
@@ -77,7 +78,7 @@ class ReviewsViewModel(
     init {
         viewModelScope.launch {
             clubRepository.observeFeatures(clubSlug)
-                .collect { features -> _state.update { it.copy(discussionQuestionsEnabled = features.discussionQuestions) } }
+                .collect { features -> _state.update { it.copy(funFactsEnabled = features.funFacts) } }
         }
         loadContext()
         loadReviews(initial = true)
@@ -147,15 +148,13 @@ class ReviewsViewModel(
     }
 
     /**
-     * Up Next and the club's listed works. On each show this is the shared copy unless
-     * it's over a minute old or a list write since renewed it, so tab switches are free.
+     * Up Next, work included (web #657: no `all-items` download to find it). On each show
+     * this is the shared copy unless it's over a minute old or a list write since renewed
+     * it, so tab switches are free.
      */
     private fun loadUpNext(refresh: Boolean = false) {
         viewModelScope.launch {
-            listsRepository.getUpNext(clubSlug, refresh).onSuccess { id -> _state.update { it.copy(upNextWorkId = id) } }
-        }
-        viewModelScope.launch {
-            listsRepository.getAllItems(clubSlug, refresh).onSuccess { items -> _state.update { it.copy(listedWorks = items) } }
+            listsRepository.getUpNext(clubSlug, refresh).onSuccess { up -> _state.update { it.copy(upNextWork = up.work) } }
         }
     }
 
@@ -176,7 +175,7 @@ class ReviewsViewModel(
             }
             when (moved) {
                 is Result.Success -> {
-                    _state.update { s -> s.copy(listedWorks = s.listedWorks.filter { it.work.id != item.work.id }) }
+                    _state.update { s -> s.copy(upNextWork = s.upNextWork?.takeUnless { it.work.id == item.work.id }) }
                     fetchReviews()
                     if (_state.value.review(item.work.id) != null) onAction(ReviewsAction.OpenDetail(item.work.id))
                 }
@@ -224,7 +223,14 @@ class ReviewsViewModel(
             // The first load shares the copy the club's other tabs are fetching.
             fetchReviews(refresh = !initial)
             _state.update { it.copy(isRefreshing = false) }
+            loadCastNames(refresh = !initial)
         }
+    }
+
+    /** The cast filter's names load after the reviews, never ahead of first paint (web #663). */
+    private suspend fun loadCastNames(refresh: Boolean) {
+        if (_state.value.clubType != ClubType.MOVIE) return
+        workDetailsRepository.getCastNames(clubSlug, refresh).onSuccess { names -> _state.update { it.copy(castNames = names) } }
     }
 
     private suspend fun fetchReviews(refresh: Boolean = true) {

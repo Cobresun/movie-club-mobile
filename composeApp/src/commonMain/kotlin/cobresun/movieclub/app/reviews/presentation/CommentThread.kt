@@ -87,9 +87,11 @@ internal class CommentThread(
     }
 
     fun edit(commentId: String, content: String, spoiler: Boolean) {
-        val workId = open()?.first ?: return
+        val (workId, thread) = open() ?: return
+        // An edit replaces the text and the GIF together, so keep the GIF it has.
+        val gifId = (thread.comments as? AsyncResult.Success)?.data?.firstOrNull { it.id == commentId }?.gifId
         scope.launch {
-            repository.editComment(clubSlug, workId, commentId, content, spoiler)
+            repository.editComment(clubSlug, workId, commentId, content, spoiler, gifId)
                 .onSuccess { load(workId) }
                 .onError { onError(it, "edit your comment") }
         }

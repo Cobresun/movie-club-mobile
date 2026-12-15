@@ -90,7 +90,7 @@ class SharedListViewModel(
         }
         viewModelScope.launch {
             _state.update { it.copy(items = AsyncResult.Loading) }
-            val upNext = async { (listsRepository.getUpNext(clubSlug) as? Result.Success)?.data }
+            val upNext = async { (listsRepository.getUpNext(clubSlug) as? Result.Success)?.data?.workId }
             when (val items = listsRepository.getItems(clubSlug, listId)) {
                 is Result.Success -> {
                     val next = upNext.await()

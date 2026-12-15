@@ -5,6 +5,9 @@ import cobresun.movieclub.app.core.domain.Club
 import cobresun.movieclub.app.club.data.dto.ClubFeaturesPatchDto
 import cobresun.movieclub.app.club.data.dto.ClubSettingsPatchDto
 import cobresun.movieclub.app.club.data.mappers.toDomain
+import cobresun.movieclub.app.club.data.mappers.toPreview
+import cobresun.movieclub.app.core.data.ClubPreviews
+import cobresun.movieclub.app.core.data.toClubFeatures
 import cobresun.movieclub.app.club.data.network.ClubDataSource
 import cobresun.movieclub.app.core.data.toRemote
 import cobresun.movieclub.app.core.domain.ApiError
@@ -12,10 +15,10 @@ import cobresun.movieclub.app.club.domain.ClubFeatures
 import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.club.domain.InviteInfo
 import cobresun.movieclub.app.core.data.OfflineKeys
+import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.readThrough
 import cobresun.movieclub.app.core.data.saved
-import cobresun.movieclub.app.club.data.dto.ClubSettingsDto
 import cobresun.movieclub.app.club.data.dto.MemberDto
 import kotlinx.serialization.builtins.ListSerializer
 import cobresun.movieclub.app.core.domain.DataError
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.flow
 class ClubRepositoryImpl(
     private val clubDataSource: ClubDataSource,
     private val caches: SessionCaches,
+    private val previews: ClubPreviews,
 ) : ClubRepository {
     override suspend fun getMembers(clubSlug: String, refresh: Boolean): Result<List<Member>, DataError.Remote> =
         caches.members.get(clubSlug, refresh) {
@@ -45,7 +49,7 @@ class ClubRepositoryImpl(
     private val membersSerializer = ListSerializer(MemberDto.serializer())
 
     override suspend fun getClubPreview(clubSlug: String): Result<Club, DataError.Remote> =
-        clubDataSource.getClubPreview(clubSlug).map { Club(id = it.clubId, slug = it.slug, name = it.clubName, type = ClubType.from(it.type)) }
+        previews.fetch(clubSlug).map { Club(id = it.clubId, slug = it.slug, name = it.clubName, type = ClubType.from(it.type)) }
 
     override suspend fun generateInviteToken(clubSlug: String): Result<String, DataError.Remote> =
         clubDataSource.generateInviteToken(clubSlug).toRemote().map { it.token }
@@ -66,11 +70,10 @@ class ClubRepositoryImpl(
     override suspend fun updateSlug(clubSlug: String, newSlug: String): Result<String, ApiError> =
         clubDataSource.updateSlug(clubSlug, newSlug).map { it.slug }.onSuccess { caches.forgetClub(clubSlug) }
 
+    // Settings ride on the club preview (web #657); the clubs list usually has them already.
     override suspend fun getFeatures(clubSlug: String, refresh: Boolean): Result<ClubFeatures, DataError.Remote> =
         caches.features.get(clubSlug, refresh) {
-            caches.offline.readThrough(OfflineKeys.features(clubSlug), ClubSettingsDto.serializer()) {
-                clubDataSource.getSettings(clubSlug).toRemote()
-            }.map { it.features.toDomain() }
+            previews.settings(clubSlug).map { it.features.toClubFeatures() }
         }
 
     override fun observeFeatures(clubSlug: String): Flow<ClubFeatures> =
@@ -79,19 +82,26 @@ class ClubRepositoryImpl(
     override suspend fun updateFeatures(
         clubSlug: String,
         awards: Boolean?,
-        discussionQuestions: Boolean?,
+        funFacts: Boolean?,
     ): Result<ClubFeatures, DataError.Remote> =
         clubDataSource.updateSettings(
             clubSlug,
-            ClubSettingsPatchDto(ClubFeaturesPatchDto(awards, discussionQuestions))
+            ClubSettingsPatchDto(ClubFeaturesPatchDto(awards, funFacts))
         ).toRemote()
-            .onSuccess { caches.offline.save(OfflineKeys.features(clubSlug), ClubSettingsDto.serializer(), it) }
-            .map { it.features.toDomain() }
-            .onSuccess { caches.features.put(clubSlug, it) }
+            .onSuccess { previews.rememberSettings(clubSlug, it) }
+            .map { it.features.toClubFeatures() }
 
     override suspend fun getInviteInfo(token: String): Result<InviteInfo, ApiError> =
-        clubDataSource.getInviteInfo(token).map { it.toDomain() }
+        clubDataSource.getInviteInfo(token)
+            .onSuccess { invited.put(token, it.toPreview()) }
+            .map { it.toDomain() }
+
+    /** The previews of invites looked at, so a join knows the club's list id and settings at once. */
+    private val invited = mutableMapOf<String, ClubPreviewDto>()
 
     override suspend fun joinClub(token: String): Result<Unit, ApiError> =
-        clubDataSource.joinClub(token).onSuccess { caches.clubs.invalidate(Unit) }
+        clubDataSource.joinClub(token).onSuccess {
+            invited.remove(token)?.let { previews.remember(it) }
+            caches.clubs.invalidate(Unit)
+        }
 }

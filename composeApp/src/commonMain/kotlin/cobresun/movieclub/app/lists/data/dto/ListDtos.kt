@@ -46,8 +46,13 @@ data class SourcedListItemDto(
     val sourceListTitle: String,
 )
 
+/**
+ * `GET /api/club/:slug/nextWork`. Since web #657 it also carries the work itself, as it
+ * sits on the topmost user list it is on (absent when it's on none, e.g. already reviewed),
+ * so the reviews tab's Up Next card needs no `all-items` request. PUT sends only [workId].
+ */
 @Serializable
-data class IdDto(val id: String)
-
-@Serializable
-data class NextWorkDto(val workId: String? = null)
+data class NextWorkDto(
+    val workId: String? = null,
+    val work: SourcedListItemDto? = null,
+)

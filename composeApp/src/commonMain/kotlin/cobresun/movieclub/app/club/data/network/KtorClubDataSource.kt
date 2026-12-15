@@ -1,7 +1,5 @@
 package cobresun.movieclub.app.club.data.network
 
-import cobresun.movieclub.app.club.data.dto.ClubPreviewDto
-import cobresun.movieclub.app.club.data.dto.ClubSettingsDto
 import cobresun.movieclub.app.club.data.dto.ClubSettingsPatchDto
 import cobresun.movieclub.app.club.data.dto.InviteInfoDto
 import cobresun.movieclub.app.club.data.dto.InviteTokenDto
@@ -11,6 +9,7 @@ import cobresun.movieclub.app.club.data.dto.SlugRequestDto
 import cobresun.movieclub.app.club.data.dto.SlugResponseDto
 import cobresun.movieclub.app.club.data.dto.TokenRequestDto
 import cobresun.movieclub.app.core.data.apiCall
+import cobresun.movieclub.app.core.data.dto.ClubSettingsDto
 import cobresun.movieclub.app.core.data.toRemote
 import cobresun.movieclub.app.core.domain.ApiError
 import cobresun.movieclub.app.core.domain.Constants.BASE_URL
@@ -32,9 +31,6 @@ class KtorClubDataSource(
     override suspend fun getMembers(clubSlug: String): Result<List<MemberDto>, DataError.Remote> =
         apiCall<List<MemberDto>> { httpClient.get("${club(clubSlug)}/members") }.toRemote()
 
-    override suspend fun getClubPreview(clubSlug: String): Result<ClubPreviewDto, DataError.Remote> =
-        apiCall<ClubPreviewDto> { httpClient.get(club(clubSlug)) }.toRemote()
-
     override suspend fun generateInviteToken(clubSlug: String): Result<InviteTokenDto, ApiError> =
         apiCall { httpClient.post("${club(clubSlug)}/invite") }
 
@@ -49,9 +45,6 @@ class KtorClubDataSource(
 
     override suspend fun updateSlug(clubSlug: String, slug: String): Result<SlugResponseDto, ApiError> =
         apiCall { httpClient.put("${club(clubSlug)}/slug") { setBody(SlugRequestDto(slug)) } }
-
-    override suspend fun getSettings(clubSlug: String): Result<ClubSettingsDto, ApiError> =
-        apiCall { httpClient.get("${club(clubSlug)}/settings") }
 
     override suspend fun updateSettings(
         clubSlug: String,
