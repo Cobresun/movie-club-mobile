@@ -96,6 +96,9 @@ import cobresun.movieclub.app.core.presentation.components.ErrorMessage
 import cobresun.movieclub.app.core.presentation.components.MemberAvatar
 import cobresun.movieclub.app.core.presentation.components.StatusMessage
 import cobresun.movieclub.app.core.presentation.components.icon
+import cobresun.movieclub.app.core.presentation.components.LocalWorkType
+import cobresun.movieclub.app.core.domain.WorkType
+import cobresun.movieclub.app.core.domain.workType
 import cobresun.movieclub.app.core.presentation.components.label
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -237,6 +240,7 @@ private fun ClubShell(
         LocalCurrentClubName provides currentClub?.name.orEmpty(),
         LocalCurrentClubMeta provides currentMeta,
         LocalCurrentClubMembers provides currentMembers.orEmpty(),
+        LocalWorkType provides (currentClub?.type?.workType ?: WorkType.MOVIE),
         LocalClubTabShown provides { currentTab = it },
     ) {
         ClubNavHost(

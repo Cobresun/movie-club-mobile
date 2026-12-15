@@ -102,6 +102,7 @@ fun ListItemCard(
             Poster(
                 imageUrl = work.imageUrl,
                 title = work.title,
+                workType = work.type,
                 modifier = Modifier.fillMaxWidth().then(if (isUpNext) Modifier.border(3.dp, ring, shape) else Modifier),
             )
             if (isUpNext) UpNextBadge(Modifier.align(Alignment.TopStart).padding(6.dp))

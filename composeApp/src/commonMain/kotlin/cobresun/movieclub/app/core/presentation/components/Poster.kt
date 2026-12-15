@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,8 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import cobresun.movieclub.app.core.domain.WorkType
 
 const val POSTER_ASPECT = 2f / 3f
+
+/**
+ * The type of work the posters below show, so a missing cover shows the right
+ * icon. Provided per club; a club's works all share its type.
+ */
+val LocalWorkType = compositionLocalOf { WorkType.MOVIE }
+
+/** Web's per-type icon from the clubType registry (`clubTypeIcon`). */
+fun WorkType.icon(): ImageVector = when (this) {
+    WorkType.MOVIE -> Icons.Outlined.Movie
+    WorkType.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
+}
 
 /**
  * A 2:3 poster/cover with rounded corners. Shows a shimmer while loading and a
@@ -52,6 +68,7 @@ fun Poster(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.small,
     highlighted: Boolean = false,
+    workType: WorkType = LocalWorkType.current,
 ) {
     val highlightColor = MaterialTheme.colorScheme.secondary
     Box(
@@ -61,13 +78,13 @@ fun Poster(
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
         if (imageUrl.isNullOrBlank()) {
-            PosterPlaceholder(title)
+            PosterPlaceholder(title, workType)
         } else {
             // AsyncImage, not SubcomposeAsyncImage: a subcomposition per grid cell is
             // costly while scrolling. The shimmer/placeholder sit beside it by state.
             var state by remember(imageUrl) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
             when (state) {
-                is AsyncImagePainter.State.Error -> PosterPlaceholder(title)
+                is AsyncImagePainter.State.Error -> PosterPlaceholder(title, workType)
                 is AsyncImagePainter.State.Success -> Unit
                 else -> ShimmerBox(Modifier.fillMaxSize())
             }
@@ -90,7 +107,7 @@ fun Poster(
 }
 
 @Composable
-private fun PosterPlaceholder(title: String) {
+private fun PosterPlaceholder(title: String, workType: WorkType) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -106,7 +123,7 @@ private fun PosterPlaceholder(title: String) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Movie,
+            imageVector = workType.icon(),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
             modifier = Modifier.size(40.dp).align(Alignment.TopCenter).padding(top = 8.dp),

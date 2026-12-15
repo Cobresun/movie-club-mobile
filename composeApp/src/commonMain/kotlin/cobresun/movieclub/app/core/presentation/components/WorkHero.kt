@@ -72,7 +72,7 @@ fun WorkHero(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(shape = MaterialTheme.shapes.small, shadowElevation = 12.dp) {
-                Poster(imageUrl = work.imageUrl, title = work.title, modifier = Modifier.width(108.dp))
+                Poster(imageUrl = work.imageUrl, title = work.title, modifier = Modifier.width(108.dp), workType = work.type)
             }
             Column(
                 modifier = Modifier.weight(1f).padding(bottom = 4.dp),
