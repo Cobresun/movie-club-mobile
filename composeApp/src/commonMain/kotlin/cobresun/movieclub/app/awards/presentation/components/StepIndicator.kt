@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cobresun.movieclub.app.awards.domain.AwardsStep
 import cobresun.movieclub.app.awards.presentation.phase
 
@@ -62,6 +64,8 @@ fun StepIndicator(step: AwardsStep, modifier: Modifier = Modifier) {
                     },
                     modifier = Modifier.padding(top = 6.dp),
                     maxLines = 1,
+                    // Long labels ("Nominations") shrink to fit a quarter of a narrow screen at large text sizes.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize),
                 )
             }
         }

@@ -56,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import cobresun.movieclub.app.awards.domain.AwardCategory
 import cobresun.movieclub.app.awards.domain.AwardsSeason
 import cobresun.movieclub.app.awards.domain.AwardsStep
@@ -76,6 +79,9 @@ fun AwardsScreen(
     modifier: Modifier = Modifier,
 ) {
     var picking by remember { mutableStateOf<String?>(null) }
+    // The footer grows with the text size, so the list leaves room for what it measures.
+    var footerHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Header(state, onAction)
@@ -104,7 +110,7 @@ fun AwardsScreen(
                             message = season.userMessage("load the ${state.selectedYear} awards"),
                             onRetry = { onAction(AwardsAction.Refresh) },
                         )
-                        is AsyncResult.Success -> SeasonContent(state, season.data, onAction, onPick = { picking = it.title })
+                        is AsyncResult.Success -> SeasonContent(state, season.data, footerHeight, onAction, onPick = { picking = it.title })
                     }
                 }
             }
@@ -117,7 +123,14 @@ fun AwardsScreen(
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalTabBarInset.current),
         ) {
-            if (season != null) PhaseControls(state, season, onAction)
+            if (season != null) {
+                PhaseControls(
+                    state,
+                    season,
+                    onAction,
+                    Modifier.onSizeChanged { footerHeight = with(density) { it.height.toDp() } },
+                )
+            }
         }
     }
 
@@ -201,6 +214,7 @@ private fun YearPicker(years: List<Int>, selected: Int, onSelect: (Int) -> Unit)
 private fun SeasonContent(
     state: AwardsState,
     season: AwardsSeason,
+    footerHeight: Dp,
     onAction: (AwardsAction) -> Unit,
     onPick: (AwardCategory) -> Unit,
 ) {
@@ -210,7 +224,7 @@ private fun SeasonContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 4.dp, bottom = (if (season.step.hasPhaseControls) 168.dp else 32.dp) + LocalTabBarInset.current),
+            contentPadding = PaddingValues(top = 4.dp, bottom = (if (season.step.hasPhaseControls) footerHeight.coerceAtLeast(120.dp) + 16.dp else 32.dp) + LocalTabBarInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             // Keeps the add-category field reachable above the keyboard.
             modifier = Modifier.fillMaxSize().imePadding(),
@@ -247,7 +261,12 @@ private val AwardsStep.hasPhaseControls: Boolean
  * reopens the phase before it (web `PhaseControls`).
  */
 @Composable
-private fun PhaseControls(state: AwardsState, season: AwardsSeason, onAction: (AwardsAction) -> Unit) {
+private fun PhaseControls(
+    state: AwardsState,
+    season: AwardsSeason,
+    onAction: (AwardsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val phase = season.step.phase
     if (phase.next == null && phase.previous == null) return
     // Saved by target step so the sheet survives rotation.
@@ -263,38 +282,55 @@ private fun PhaseControls(state: AwardsState, season: AwardsSeason, onAction: (A
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
         shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).animateContentSize()) {
-                    state.phaseProgress?.let {
-                        Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    }
-                    detail?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        // With large text the button moves under the status so neither gets squeezed.
+        val stacked = LocalDensity.current.fontScale >= 1.3f
+        val status: @Composable (Modifier) -> Unit = { textModifier ->
+            Column(textModifier.animateContentSize()) {
+                state.phaseProgress?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+                detail?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (stacked) 6 else 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        val nextButton: @Composable () -> Unit = {
+            phase.next?.let { next ->
+                Button(
+                    onClick = { confirmingStep = next.step.value },
+                    enabled = blocked == null && !state.isAdvancing,
+                    contentPadding = PaddingValues(start = 16.dp, end = 10.dp),
+                ) {
+                    if (state.isAdvancing) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(next.label)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
                     }
                 }
-                phase.next?.let { next ->
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { confirmingStep = next.step.value },
-                        enabled = blocked == null && !state.isAdvancing,
-                        contentPadding = PaddingValues(start = 16.dp, end = 10.dp),
-                    ) {
-                        if (state.isAdvancing) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(next.label)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
-                        }
+            }
+        }
+        Column(Modifier.padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp)) {
+            if (stacked) {
+                status(Modifier.fillMaxWidth().padding(end = 10.dp))
+                if (phase.next != null) {
+                    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.CenterEnd) { nextButton() }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    status(Modifier.weight(1f))
+                    if (phase.next != null) {
+                        Spacer(Modifier.width(12.dp))
+                        nextButton()
                     }
                 }
             }
