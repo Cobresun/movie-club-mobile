@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -348,21 +350,22 @@ private fun Footer(finishedVerb: String, isUpNext: Boolean, onMarkFinished: () -
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // At least 52dp, growing (both together) when large text wraps the label.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onMarkFinished,
                     shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).fillMaxHeight(),
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Mark as $finishedVerb", fontWeight = FontWeight.Bold)
+                    Text("Mark as $finishedVerb", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
                 Button(
                     onClick = onToggleUpNext,
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(containerColor = pinBackground, contentColor = pinContent),
-                    modifier = Modifier.height(52.dp).semantics { selected = isUpNext },
+                    modifier = Modifier.heightIn(min = 52.dp).fillMaxHeight().semantics { selected = isUpNext },
                 ) {
                     Icon(
                         if (isUpNext) Icons.Filled.PushPin else Icons.Outlined.PushPin,
