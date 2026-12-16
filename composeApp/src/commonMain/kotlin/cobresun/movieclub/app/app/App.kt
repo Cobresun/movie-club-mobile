@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -24,6 +23,7 @@ import cobresun.movieclub.app.core.presentation.AppearanceTheme
 import cobresun.movieclub.app.core.presentation.AppearanceViewModel
 import cobresun.movieclub.app.core.presentation.ConfigureImageLoader
 import org.koin.compose.viewmodel.koinViewModel
+import cobresun.movieclub.app.core.presentation.components.PageLoadingIndicator
 
 @Composable
 fun App() {
@@ -47,7 +47,7 @@ fun App() {
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            PageLoadingIndicator()
                         }
                     }
 

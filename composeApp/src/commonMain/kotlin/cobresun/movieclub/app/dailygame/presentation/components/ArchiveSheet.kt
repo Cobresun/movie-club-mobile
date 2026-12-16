@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +55,7 @@ import cobresun.movieclub.app.dailygame.domain.calendarMonths
 import cobresun.movieclub.app.dailygame.domain.formatPuzzleDate
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import cobresun.movieclub.app.core.presentation.components.PageLoadingIndicator
 
 private val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
@@ -114,7 +114,7 @@ fun ArchiveSheet(
             )
             when {
                 archive is AsyncResult.Loading -> Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    PageLoadingIndicator()
                 }
                 archive is AsyncResult.Error -> Column(
                     Modifier.fillMaxWidth().padding(vertical = 32.dp),

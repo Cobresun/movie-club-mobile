@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -64,6 +63,7 @@ import cobresun.movieclub.app.awards.presentation.components.SectionCard
 import cobresun.movieclub.app.core.presentation.components.EmptyState
 import cobresun.movieclub.app.core.presentation.components.POSTER_ASPECT
 import cobresun.movieclub.app.core.presentation.components.Poster
+import cobresun.movieclub.app.core.presentation.components.GoalProgressBar
 
 private val SLOT_WIDTH = 104.dp
 
@@ -103,12 +103,10 @@ private fun NominationProgress(done: Int, total: Int) {
                 Text("$done / $total categories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
-        LinearProgressIndicator(
-            progress = { if (total == 0) 0f else done.toFloat() / total },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+        GoalProgressBar(
+            progress = if (total == 0) 0f else done.toFloat() / total,
             color = MaterialTheme.colorScheme.secondary,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            drawStopIndicator = {},
         )
     }
 }

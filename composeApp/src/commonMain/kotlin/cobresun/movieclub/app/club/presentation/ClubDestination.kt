@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.derivedStateOf
 import cobresun.movieclub.app.core.presentation.components.AccountButton
@@ -102,6 +101,7 @@ import cobresun.movieclub.app.core.domain.workType
 import cobresun.movieclub.app.core.presentation.components.label
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import cobresun.movieclub.app.core.presentation.components.PageLoadingIndicator
 
 /**
  * Opens the club switcher sheet. Screens inside the club shell (e.g. the club
@@ -160,7 +160,7 @@ fun ClubsScreen(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (clubs) {
             is AsyncResult.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                PageLoadingIndicator()
             }
             is AsyncResult.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 ErrorMessage(

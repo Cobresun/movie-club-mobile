@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +33,10 @@ import cobresun.movieclub.app.dailygame.domain.DailyGameMode
 import cobresun.movieclub.app.dailygame.domain.preview
 import cobresun.movieclub.app.dailygame.domain.rankGuess
 import cobresun.movieclub.app.dailygame.presentation.components.GuessRow
+import androidx.compose.foundation.layout.widthIn
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoiceDefaults
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoice
+import cobresun.movieclub.app.core.presentation.components.Choice
 
 /**
  * The landing page's Reelated section (web `LandingDailyGamePreview`): each mode's
@@ -67,25 +67,19 @@ fun DailyGameLandingPreview(onPlay: (DailyGameMode) -> Unit, modifier: Modifier 
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.semantics { heading() },
             )
-            SingleChoiceSegmentedButtonRow {
-                DailyGameMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = mode == selected,
-                        onClick = { selected = mode },
-                        shape = SegmentedButtonDefaults.itemShape(index, DailyGameMode.entries.size),
-                        // The card is secondaryContainer, the default selected colour: invert the
-                        // chosen mode instead, as web does.
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.inverseSurface,
-                            activeContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                            inactiveContainerColor = Color.Transparent,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                        icon = {},
-                        label = { Text(mode.label) },
-                    )
-                }
-            }
+            SegmentedChoice(
+                options = DailyGameMode.entries.map { Choice(it, it.label) },
+                selected = selected,
+                onSelect = { selected = it },
+                modifier = Modifier.widthIn(max = 280.dp),
+                // The card is secondaryContainer: invert the chosen mode, as web does.
+                colors = SegmentedChoiceDefaults.colors(
+                    container = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.1f),
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedContainer = MaterialTheme.colorScheme.inverseSurface,
+                    selectedContent = MaterialTheme.colorScheme.inverseOnSurface,
+                ),
+            )
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },

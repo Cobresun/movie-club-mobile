@@ -34,9 +34,6 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +71,8 @@ import movieclub.composeapp.generated.resources.landing_perfect_days
 import movieclub.composeapp.generated.resources.landing_the_holdovers
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoice
+import cobresun.movieclub.app.core.presentation.components.Choice
 
 /* The landing pages' previews of the real app (web `components/landing/`). */
 
@@ -113,16 +112,12 @@ internal fun LandingPoster(poster: DrawableResource, modifier: Modifier = Modifi
 internal fun LandingClubPreview(modifier: Modifier = Modifier) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = "Preview a club type" }) {
-            LANDING_CLUBS.forEachIndexed { index, club ->
-                SegmentedButton(
-                    selected = index == selected,
-                    onClick = { selected = index },
-                    shape = SegmentedButtonDefaults.itemShape(index, LANDING_CLUBS.size),
-                    icon = {},
-                ) { Text(club.pluralLabel, maxLines = 1) }
-            }
-        }
+        SegmentedChoice(
+            options = LANDING_CLUBS.mapIndexed { index, club -> Choice(index, club.pluralLabel) },
+            selected = selected,
+            onSelect = { selected = it },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Preview a club type" },
+        )
         AnimatedContent(
             targetState = LANDING_CLUBS[selected],
             transitionSpec = { fadeIn() togetherWith fadeOut() },

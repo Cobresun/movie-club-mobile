@@ -90,6 +90,11 @@ import cobresun.movieclub.app.member.domain.Member
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.koin.compose.viewmodel.koinViewModel
 import cobresun.movieclub.app.core.presentation.userMessage
+import cobresun.movieclub.app.core.presentation.components.PageLoadingIndicator
+import cobresun.movieclub.app.theme.usesMaterialExpressive
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoiceDefaults
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoice
+import cobresun.movieclub.app.core.presentation.components.Choice
 
 @Composable
 fun ProfileScreenRoot(
@@ -129,7 +134,7 @@ fun ProfileScreenRoot(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
             when (val member = state.member) {
-                is AsyncResult.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                is AsyncResult.Loading -> PageLoadingIndicator(Modifier.align(Alignment.Center))
                 is AsyncResult.Error -> ErrorMessage(
                     message = member.userMessage("load your profile"),
                     onRetry = { viewModel.onAction(ProfileAction.Retry) },
@@ -302,24 +307,41 @@ private fun DeleteAccountSheet(sheet: DeleteAccountState, onAction: (ProfileActi
     }
 }
 
-/** Dark (the default, like the web app), Light, or following the system setting. */
+private val ThemeMode.label get() = when (this) {
+    ThemeMode.DARK -> "Dark"
+    ThemeMode.LIGHT -> "Light"
+    ThemeMode.SYSTEM -> "Match system"
+}
+
+private val ThemeMode.icon get() = when (this) {
+    ThemeMode.DARK -> Icons.Outlined.DarkMode
+    ThemeMode.LIGHT -> Icons.Outlined.LightMode
+    ThemeMode.SYSTEM -> Icons.Outlined.SettingsBrightness
+}
+
+/**
+ * Dark (the default, like the web app), Light, or following the system setting: a connected
+ * button group on Android (Material 3 Expressive), a checkmark list like iOS Settings on iOS.
+ */
 @Composable
 private fun AppearanceGroup(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    if (usesMaterialExpressive) {
+        SegmentedChoice(
+            options = ThemeMode.entries.map { Choice(it, it.label, it.icon) },
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            colors = SegmentedChoiceDefaults.colors(container = MaterialTheme.colorScheme.surfaceVariant),
+        )
+        return
+    }
     SettingsGroup(Modifier.selectableGroup()) {
         ThemeMode.entries.forEachIndexed { index, mode ->
             if (index > 0) SettingsDivider()
             val isSelected = mode == selected
             SettingsRow(
-                title = when (mode) {
-                    ThemeMode.DARK -> "Dark"
-                    ThemeMode.LIGHT -> "Light"
-                    ThemeMode.SYSTEM -> "Match system"
-                },
-                icon = when (mode) {
-                    ThemeMode.DARK -> Icons.Outlined.DarkMode
-                    ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                    ThemeMode.SYSTEM -> Icons.Outlined.SettingsBrightness
-                },
+                title = mode.label,
+                icon = mode.icon,
                 modifier = Modifier.selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(mode) }),
                 trailing = {
                     if (isSelected) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
@@ -348,7 +370,7 @@ private fun ProfilePhoto(member: Member, isPending: Boolean, onPick: () -> Unit,
                     Modifier.size(120.dp).background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
                         .semantics { contentDescription = "Updating photo" },
                     contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp) }
+                ) { PageLoadingIndicator() }
             }
         }
         Box(

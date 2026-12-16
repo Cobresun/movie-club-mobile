@@ -3,8 +3,6 @@ package cobresun.movieclub.app.stats.presentation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.presentation.components.Avatar
+import cobresun.movieclub.app.core.presentation.components.Choice
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoice
 import cobresun.movieclub.app.member.domain.Member
 
 /** A titled statistics card. [controls] sit under the title (toggles, chips). */
@@ -70,8 +70,9 @@ fun StatCard(
 }
 
 /**
- * Compact pill segmented control, for switching a card's view. [scrollable]
- * sizes options to their labels and scrolls sideways, for long lists (years).
+ * Switches a card's view: the app's [SegmentedChoice] (a connected button group on Android,
+ * a pill segmented control on iOS). [scrollable] sizes options to their labels and scrolls
+ * sideways, for long lists (years).
  */
 @Composable
 fun <T> SegmentedToggle(
@@ -80,36 +81,7 @@ fun <T> SegmentedToggle(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = false,
-) {
-    if (options.size < 2) return
-    Row(
-        modifier
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-            .padding(3.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            val bg by animateColorAsState(if (isSelected) MaterialTheme.colorScheme.secondary else Color.Transparent)
-            val fg by animateColorAsState(
-                if (isSelected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Box(
-                Modifier
-                    .then(if (scrollable) Modifier else Modifier.weight(1f))
-                    .clip(CircleShape)
-                    .background(bg)
-                    .semantics { this.selected = isSelected }
-                    .clickable(role = Role.Tab) { onSelect(value) }
-                    .padding(horizontal = if (scrollable) 14.dp else 10.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
-            }
-        }
-    }
-}
+) = SegmentedChoice(options.map { (value, label) -> Choice(value, label) }, selected, onSelect, modifier, scrollable)
 
 /** Horizontally scrolling member chips; `null` selection means everyone ("All"). */
 @Composable

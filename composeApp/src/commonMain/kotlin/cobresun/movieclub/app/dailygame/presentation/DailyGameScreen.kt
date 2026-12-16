@@ -40,9 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,6 +95,8 @@ import kotlinx.datetime.LocalDate
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import cobresun.movieclub.app.core.presentation.components.SegmentedChoice
+import cobresun.movieclub.app.core.presentation.components.Choice
 
 /**
  * Reelated, the daily guessing game (web `/reelated`, `/reelated/tv` and their
@@ -269,21 +268,14 @@ fun DailyGameScreen(
 }
 
 /** Movies or TV (web `DailyGameModes`). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeSwitch(current: DailyGameMode, onSelect: (DailyGameMode) -> Unit) {
-    val modes = DailyGameMode.entries
-    SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 240.dp)) {
-        modes.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = mode == current,
-                onClick = { onSelect(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                icon = {},
-                label = { Text(mode.label, maxLines = 1) },
-            )
-        }
-    }
+    SegmentedChoice(
+        options = DailyGameMode.entries.map { Choice(it, it.label) },
+        selected = current,
+        onSelect = onSelect,
+        modifier = Modifier.widthIn(max = 240.dp),
+    )
 }
 
 @Composable
