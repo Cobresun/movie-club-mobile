@@ -7,6 +7,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import cobresun.movieclub.app.core.presentation.bringWholeIntoView
 import cobresun.movieclub.app.core.presentation.components.FormSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -138,7 +140,8 @@ fun ProfileScreenRoot(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
+        // Scaffold's padding already holds the navigation bar, which the keyboard covers.
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when (val member = state.member) {
                 is AsyncResult.Loading -> PageLoadingIndicator(Modifier.align(Alignment.Center))
                 is AsyncResult.Error -> ErrorMessage(
@@ -431,7 +434,7 @@ private fun NameForm(currentName: String, state: ProfileState, onAction: (Profil
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onAction(ProfileAction.OnSaveName(name)) }),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().bringWholeIntoView(),
         )
         Button(
             onClick = { onAction(ProfileAction.OnSaveName(name)) },
@@ -472,7 +475,7 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
             enabled = !state.isChangingPassword,
             keyboardOptions = PasswordKeyboardOptions.copy(imeAction = ImeAction.Next),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+            modifier = Modifier.fillMaxWidth().bringWholeIntoView().semantics { contentType = ContentType.Password },
         )
         OutlinedSecureTextField(
             state = newState,
@@ -491,7 +494,7 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
                 }
             },
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
+            modifier = Modifier.fillMaxWidth().bringWholeIntoView().semantics { contentType = ContentType.NewPassword },
         )
         Row(
             Modifier
