@@ -80,3 +80,10 @@ fun Modifier.focusOnEarlyTap(focusRequester: FocusRequester): Modifier = compose
     }
     if (pending) onGloballyPositioned { bounds = it.boundsInRoot() } else this
 }
+
+/**
+ * How long to let a dropdown menu inside a sheet fade out before closing the sheet. On iOS the
+ * menu is drawn in its own window layer, which stops animating once the sheet slides away, so
+ * closing both at once left the menu hanging over the screen behind for a moment.
+ */
+const val MENU_EXIT_MILLIS = 120L

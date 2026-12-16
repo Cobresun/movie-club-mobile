@@ -82,6 +82,8 @@ import cobresun.movieclub.app.reviews.presentation.DetailsSection
 import cobresun.movieclub.app.reviews.presentation.SynopsisSection
 import cobresun.movieclub.app.reviews.presentation.overview
 import cobresun.movieclub.app.reviews.presentation.reviewMetaLine
+import cobresun.movieclub.app.core.presentation.components.MENU_EXIT_MILLIS
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -263,6 +265,7 @@ private fun ActionPills(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (otherLists.isNotEmpty()) {
             Box {
@@ -281,7 +284,10 @@ private fun ActionPills(
                             text = { Text(list.title) },
                             onClick = {
                                 menuOpen = false
-                                onMove(list.id)
+                                scope.launch {
+                                    delay(MENU_EXIT_MILLIS)
+                                    onMove(list.id)
+                                }
                             },
                         )
                     }

@@ -51,6 +51,7 @@ import cobresun.movieclub.app.core.presentation.components.Poster
 import cobresun.movieclub.app.core.presentation.rememberReducedMotion
 import cobresun.movieclub.app.lists.domain.RandomPick
 import cobresun.movieclub.app.lists.domain.WorkList
+import cobresun.movieclub.app.core.presentation.components.MENU_EXIT_MILLIS
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import cobresun.movieclub.app.core.presentation.AppMotion
@@ -185,7 +186,10 @@ fun RandomPickerSheet(
                                         text = { Text(list.title) },
                                         onClick = {
                                             menuOpen = false
-                                            closeThen { onMoveToList(winner, list.id) }
+                                            scope.launch {
+                                                delay(MENU_EXIT_MILLIS)
+                                                closeThen { onMoveToList(winner, list.id) }
+                                            }
                                         },
                                     )
                                 }
