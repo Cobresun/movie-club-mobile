@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.awards.presentation
 
+import androidx.compose.foundation.text.KeyboardOptions
 import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -228,6 +229,7 @@ fun NominationPickerSheet(
                     placeholder = { Text("Search reviewed movies") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,

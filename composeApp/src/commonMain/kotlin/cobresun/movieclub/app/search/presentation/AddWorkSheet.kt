@@ -412,7 +412,7 @@ private fun SearchField(text: String, onTextChange: (String) -> Unit, placeholde
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         ),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).focusOnEarlyTap(focus),
     )

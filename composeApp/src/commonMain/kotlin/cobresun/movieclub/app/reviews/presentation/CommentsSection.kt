@@ -1,5 +1,7 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -337,6 +339,8 @@ private fun CommentEditor(
             shape = MaterialTheme.shapes.small,
             minLines = if (confirmLabel == null) 1 else 3,
             maxLines = 6,
+            // Long-form text: sentence capitals and autocorrect, which also turns on iOS spell check.
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true),
             // Editing adds Cancel and Save to the row below, leaving no room for the count there.
             supportingText = if (confirmLabel != null) {
                 { CharacterCount(text.length, Modifier.fillMaxWidth(), TextAlign.End) }
