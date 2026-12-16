@@ -217,6 +217,7 @@ class ReviewsViewModel(
             when (moved) {
                 is Result.Success -> {
                     _state.update { s -> s.copy(upNextWork = s.upNextWork?.takeUnless { it.work.id == item.work.id }) }
+                    _events.tryEmit(ReviewsEvent.ListsChanged)
                     fetchReviews()
                     if (_state.value.review(item.work.id) != null) onAction(ReviewsAction.OpenDetail(item.work.id))
                 }

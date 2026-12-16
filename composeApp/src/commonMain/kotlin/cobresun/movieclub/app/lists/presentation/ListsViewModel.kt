@@ -75,6 +75,9 @@ class ListsViewModel(
         load(initial = true)
     }
 
+    /** Called when a work left a list from the reviews tab (Up Next's "Review"). */
+    fun refreshQuietly() = load(initial = false, showIndicator = false)
+
     fun onAction(action: ListsAction) {
         when (action) {
             ListsAction.Refresh -> {

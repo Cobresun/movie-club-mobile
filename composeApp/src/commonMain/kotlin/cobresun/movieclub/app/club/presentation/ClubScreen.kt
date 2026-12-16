@@ -176,6 +176,7 @@ fun ClubScreenRoot(
             when (event) {
                 is ReviewsEvent.Message -> show(event.message)
                 is ReviewsEvent.Share -> shareSheet(event.url, event.title)
+                ReviewsEvent.ListsChanged -> listsViewModel.refreshQuietly()
             }
         }
     }

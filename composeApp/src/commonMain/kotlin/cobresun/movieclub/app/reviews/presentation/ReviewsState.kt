@@ -291,6 +291,9 @@ sealed interface ReviewsEvent {
 
     /** Open the system share sheet for a public link. */
     data class Share(val url: String, val title: String) : ReviewsEvent
+
+    /** A work left a list (Up Next's "Review"), so the Lists tab is out of date. */
+    data object ListsChanged : ReviewsEvent
 }
 
 sealed interface ReviewsAction {
