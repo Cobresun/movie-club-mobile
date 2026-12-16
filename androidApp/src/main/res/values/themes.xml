@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launch theme: system splash (Android 12+ and back-ported by core-splashscreen)
-         in the brand background with the app glyph, then the app theme. -->
+         in the brand background with the app glyph, then the app theme. Before Android 12
+         the system can't know the app's appearance, so it stays dark (the app's default);
+         values-v31 / values-night-v31 follow it. -->
     <style name="Theme.MovieClub.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#222831</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
