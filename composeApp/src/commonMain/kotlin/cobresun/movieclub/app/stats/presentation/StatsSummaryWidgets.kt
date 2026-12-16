@@ -20,7 +20,6 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.ClubType
+import cobresun.movieclub.app.core.presentation.components.ShrinkThenWrap
 import cobresun.movieclub.app.core.presentation.components.Poster
 import cobresun.movieclub.app.core.presentation.components.equalColumns
 import cobresun.movieclub.app.stats.domain.SecondaryTotal
@@ -158,17 +158,18 @@ private fun SummaryTile(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
-        // Long totals ("1,204h 30m") shrink to fit a narrow tile rather than clip.
+        // Long totals ("1,204h 30m") shrink to fit a narrow tile; at large text sizes,
+        // where even the smallest size is too wide, the minutes wrap under the hours.
         Text(
             value,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineSmall.fontSize),
+            maxLines = 2,
+            autoSize = ShrinkThenWrap(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineSmall.fontSize),
         )
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (detail != null) {
-            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
