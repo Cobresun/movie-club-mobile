@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import androidx.compose.foundation.layout.Grid
 import cobresun.movieclub.app.core.presentation.components.WordWrapText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -58,6 +59,7 @@ import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
 import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.core.presentation.components.SectionLabel
+import cobresun.movieclub.app.core.presentation.components.equalColumns
 import cobresun.movieclub.app.core.presentation.components.stripHtml
 import cobresun.movieclub.app.core.presentation.formatShort
 import kotlinx.datetime.LocalDate
@@ -290,15 +292,14 @@ internal fun DetailsSection(
                 add("TMDB rating" to { TmdbRating(round(vote * 10) / 10, tmdbHidden, onRevealTmdb) })
             }
         }
-        facts.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                row.forEach { (label, value) ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (facts.isNotEmpty()) {
+            Grid(config = { equalColumns(2); gap(row = 12.dp, column = 16.dp) }) {
+                facts.forEach { (label, value) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         FactLabel(label)
                         value()
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         book?.subjects?.takeIf { it.isNotEmpty() }?.let { SubjectsFact(it) }

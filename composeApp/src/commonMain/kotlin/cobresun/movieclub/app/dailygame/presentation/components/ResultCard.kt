@@ -15,7 +15,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.presentation.components.Poster
+import cobresun.movieclub.app.core.presentation.components.equalColumns
 import cobresun.movieclub.app.core.presentation.rememberReducedMotion
 import cobresun.movieclub.app.dailygame.domain.DailyGameArchiveEntry
 import cobresun.movieclub.app.dailygame.domain.DailyGameBoard
@@ -249,11 +252,10 @@ private fun StatTiles(stats: DailyGameStats, animate: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally).semantics { heading() },
         )
-        tiles.chunked(2).forEachIndexed { row, pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEachIndexed { column, tile ->
-                    StatTileView(tile, index = row * 2 + column, animate = animate, modifier = Modifier.weight(1f))
-                }
+        // Tiles fill their cell, so a row's tiles share a height even when a label wraps.
+        Grid(config = { equalColumns(2); gap(8.dp) }) {
+            tiles.forEachIndexed { index, tile ->
+                StatTileView(tile, index = index, animate = animate, modifier = Modifier.fillMaxSize())
             }
         }
     }
@@ -292,9 +294,8 @@ private fun StatTileView(tile: StatTile, index: Int, animate: Boolean, modifier:
                 translationY = (1f - pop.value) * 6.dp.toPx()
             },
         )
-        // An empty caption still takes its line, so the tiles in a row line up.
         Text(
-            tile.caption.ifEmpty { " " },
+            tile.caption,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

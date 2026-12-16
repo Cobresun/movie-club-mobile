@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import androidx.compose.foundation.layout.Grid
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import cobresun.movieclub.app.core.platform.HapticFeedback
+import cobresun.movieclub.app.core.presentation.components.equalColumns
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import androidx.compose.ui.text.font.FontWeight
@@ -121,28 +123,22 @@ internal fun ClubScores(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        tiles.filter { it.memberId != null }.withIndex().chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (index, tile) ->
+        if (tiles.isNotEmpty()) {
+            Grid(config = { equalColumns(2); gap(row = 10.dp, column = 12.dp) }) {
+                tiles.forEachIndexed { index, tile ->
+                    val isAverage = tile.memberId == null
                     ScoreTileView(
                         tile = tile,
                         index = index,
                         hidden = ScoreReveal.isHidden(tile.memberId, currentUserId, revealed),
-                        poppedAt = if (tile.memberId == currentUserId) poppedAt else 0,
-                        modifier = Modifier.weight(1f),
+                        poppedAt = if (!isAverage && tile.memberId == currentUserId) poppedAt else 0,
+                        // The average (always last) gets its own row across both columns.
+                        modifier = Modifier
+                            .then(if (isAverage) Modifier.gridItem(row = (index + 1) / 2 + 1, column = 1, columnSpan = 2) else Modifier)
+                            .fillMaxWidth(),
                     )
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
-        tiles.firstOrNull { it.memberId == null }?.let { avg ->
-            ScoreTileView(
-                tile = avg,
-                index = tiles.size - 1,
-                hidden = ScoreReveal.isHidden(null, currentUserId, revealed),
-                poppedAt = 0,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

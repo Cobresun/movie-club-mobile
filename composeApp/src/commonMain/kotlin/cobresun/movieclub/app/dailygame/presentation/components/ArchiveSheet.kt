@@ -6,8 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
+import cobresun.movieclub.app.core.presentation.components.equalColumns
 import cobresun.movieclub.app.core.presentation.components.rememberAppSheetState
 import cobresun.movieclub.app.dailygame.domain.CalendarDay
 import cobresun.movieclub.app.dailygame.domain.CalendarMonth
@@ -61,6 +62,7 @@ private val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
 /** Six weeks always fit a month, so every page is the same height and the sheet doesn't jump. */
 private const val CALENDAR_ROWS = 6
+private val CELL_GAP = 4.dp
 
 private fun DayProgress.label() = when (this) {
     DayProgress.SOLVED -> "Solved"
@@ -209,24 +211,25 @@ private fun MonthGrid(
     openDate: LocalDate,
     onPick: (LocalDate) -> Unit,
 ) {
-    val cells: List<CalendarDay<DailyGameArchiveEntry>?> = List(month.leadingBlanks) { null } + month.days
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (row in 0 until CALENDAR_ROWS) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (column in 0 until 7) {
-                    val cell = cells.getOrNull(row * 7 + column)
-                    Box(Modifier.weight(1f).aspectRatio(1f)) {
-                        if (cell != null) {
-                            DayCell(
-                                cell,
-                                progress[cell.date],
-                                isToday = cell.date == today,
-                                isOpen = cell.date == openDate,
-                                onPick = onPick,
-                            )
-                        }
-                    }
-                }
+    Grid(
+        config = {
+            equalColumns(7)
+            gap(CELL_GAP)
+            // Square cells, and all six rows even in a five-week month.
+            val cell = (constraints.maxWidth.toDp() - CELL_GAP * 6) / 7
+            repeat(CALENDAR_ROWS) { row(cell) }
+        },
+    ) {
+        month.days.forEachIndexed { i, day ->
+            val cell = month.leadingBlanks + i
+            Box(Modifier.gridItem(row = cell / 7 + 1, column = cell % 7 + 1).fillMaxSize()) {
+                DayCell(
+                    day,
+                    progress[day.date],
+                    isToday = day.date == today,
+                    isOpen = day.date == openDate,
+                    onPick = onPick,
+                )
             }
         }
     }
