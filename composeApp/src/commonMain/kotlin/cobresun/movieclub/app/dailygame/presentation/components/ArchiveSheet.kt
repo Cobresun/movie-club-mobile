@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
 import cobresun.movieclub.app.core.presentation.components.equalColumns
@@ -250,6 +253,8 @@ private fun DayCell(
                 "${day.day}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.bodyMedium.fontSize),
             )
         }
         return
@@ -261,7 +266,7 @@ private fun DayCell(
         if (isToday) "Today" else null,
         progress?.label(),
     ).joinToString(", ")
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
             .clip(shape)
@@ -272,18 +277,57 @@ private fun DayCell(
                 contentDescription = label
                 selected = isOpen
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Text("${day.day}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-        if (progress != null) {
-            Icon(progress.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-        } else {
-            Text(
-                "#${entry.puzzle}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // The label above already reads the puzzle number and progress, so at large text
+        // sizes the cell can drop the second line and keep the day readable.
+        DayCellStack(
+            day = {
+                Text(
+                    "${day.day}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.bodyMedium.fontSize),
+                )
+            },
+            extra = {
+                if (progress != null) {
+                    Icon(progress.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                } else {
+                    Text(
+                        "#${entry.puzzle}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+        )
+    }
+}
+
+/**
+ * The day centred in its square cell with [extra] (puzzle number or progress icon) under
+ * it, or the day alone when both don't fit (large text): never clipped, never taller
+ * than the cell.
+ */
+@Composable
+private fun DayCellStack(day: @Composable () -> Unit, extra: @Composable () -> Unit) {
+    Layout(contents = listOf(day, extra), modifier = Modifier.fillMaxSize()) { (dayMeasurables, extraMeasurables), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val dayPlaceable = dayMeasurables.firstOrNull()?.measure(loose)
+        val extraPlaceable = extraMeasurables.firstOrNull()?.measure(loose)
+            ?.takeIf { it.width <= constraints.maxWidth && (dayPlaceable?.height ?: 0) + it.height <= constraints.maxHeight }
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        layout(width, height) {
+            val total = (dayPlaceable?.height ?: 0) + (extraPlaceable?.height ?: 0)
+            var y = (height - total) / 2
+            listOfNotNull(dayPlaceable, extraPlaceable).forEach {
+                it.place((width - it.width) / 2, y)
+                y += it.height
+            }
         }
     }
 }
