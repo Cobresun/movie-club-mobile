@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,11 +53,13 @@ fun AwardsGuide(modifier: Modifier = Modifier) {
         modifier.semantics { contentDescription = "How awards work" },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // The number circle grows with the text size so large fonts don't crowd the digit.
+        val circle = 28.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         guideSteps.forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier
-                        .size(28.dp)
+                        .size(circle)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
