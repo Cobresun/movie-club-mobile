@@ -17,6 +17,7 @@ import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.flatMap
 import cobresun.movieclub.app.core.domain.map
+import cobresun.movieclub.app.core.platform.AppLog
 
 class AwardsRepositoryImpl(
     private val dataSource: AwardsDataSource,
@@ -60,7 +61,11 @@ class AwardsRepositoryImpl(
         // moved into the old one's slot last.
         return deleteCategory(clubSlug, year, from)
             .flatMap {
-                addCategory(clubSlug, year, newTitle).onError { addCategory(clubSlug, year, from) }
+                addCategory(clubSlug, year, newTitle).onError {
+                    addCategory(clubSlug, year, from).onError { restore ->
+                        AppLog.w("Awards", "Couldn't put back category \"$from\" after a failed rename: $restore")
+                    }
+                }
             }
             .flatMap { reorderCategories(clubSlug, year, order.map { if (it == from) newTitle else it }) }
     }

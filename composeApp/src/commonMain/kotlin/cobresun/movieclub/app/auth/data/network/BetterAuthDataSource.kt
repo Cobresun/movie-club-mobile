@@ -6,6 +6,7 @@ import cobresun.movieclub.app.core.domain.ApiError
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 
+@MustUseReturnValues
 interface BetterAuthDataSource {
     suspend fun signUp(email: String, password: String, name: String, callbackURL: String): Result<BetterAuthUserDto, ApiError>
     suspend fun signIn(email: String, password: String): Result<BetterAuthUserDto, ApiError>

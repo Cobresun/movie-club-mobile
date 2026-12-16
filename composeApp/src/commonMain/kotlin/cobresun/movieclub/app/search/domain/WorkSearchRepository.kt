@@ -60,6 +60,7 @@ val WorkType.supportsRecommendations: Boolean get() = clubType.config.supportsRe
  * Searches the external catalogue matching a club's media type: TMDB for
  * movies, Google Books for books.
  */
+@MustUseReturnValues
 interface WorkSearchRepository {
     /** Free-text search. Returns an empty list for a blank query. */
     suspend fun search(type: WorkType, query: String): Result<List<WorkSearchResult>, DataError.Remote>

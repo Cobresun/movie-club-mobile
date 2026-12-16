@@ -32,6 +32,7 @@ Feature packages (`auth`, `club`, `reviews`, `lists`, ...) each have `domain/`, 
 - Data sources wrap requests in `safeCall` (→ `Result<T, DataError.Remote>`) or `apiCall` (→ `Result<T, ApiError>`, which keeps the server's message and HTTP status). Use `apiCall` when the server explains failures (slug taken, invite expired)
 - Both wrappers decode off the main thread. Ktor decodes on the caller's dispatcher, which is Main from `viewModelScope`
 - User-facing error text always comes from `toUserMessage(action)`, e.g. `"Couldn't save your score. Check your connection and try again."`: snackbars via `error.toUiMessage(action, retry)` (Retry only when retryable), error screens via `asyncError.userMessage(action)`. Convert a `Result` for state with `toAsyncResult()`
+- Repository and data source interfaces are `@MustUseReturnValues` (as are `Result.kt`/`AsyncResult.kt`, except the chainable `onSuccess`/`onError`), so the compiler warns when a result is dropped. Ignore one on purpose with `val _ = ...` and a reason. In suspend code use `runSuspendCatching`, not `runCatching`, which would swallow the caller's cancellation
 - Log with `AppLog` (`core/platform`), never `println`. Debug lines only print in debug builds; warnings and errors also reach `AppLog.addSink` sinks
 - iOS: never call `NSLog` with varargs from Kotlin (`NSLog("%@", s)` segfaults); pass one escaped string
 

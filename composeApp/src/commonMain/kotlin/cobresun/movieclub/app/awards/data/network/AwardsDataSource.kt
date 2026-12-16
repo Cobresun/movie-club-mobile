@@ -25,6 +25,7 @@ import io.ktor.client.request.setBody
  * `/api/club/:clubSlug/awards`. The server resolves the club from the slug
  * (`validClubSlug`), so every call uses the slug, never the club id.
  */
+@MustUseReturnValues
 interface AwardsDataSource {
     suspend fun getYears(clubSlug: String): Result<List<Int>, DataError.Remote>
     suspend fun getAvailableYears(clubSlug: String): Result<List<Int>, DataError.Remote>

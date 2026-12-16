@@ -17,6 +17,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 
 /** `/api/daily-game/:clubType/...` (web `netlify/functions/daily-game.ts`). */
+@MustUseReturnValues
 interface DailyGameDataSource {
     suspend fun getPuzzle(clubType: String, date: String): Result<DailyGamePuzzleDto, ApiError>
     suspend fun getArchive(clubType: String): Result<DailyGameArchiveDto, DataError.Remote>

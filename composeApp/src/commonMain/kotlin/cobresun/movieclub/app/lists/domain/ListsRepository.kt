@@ -32,6 +32,7 @@ data class UpNext(
  * Club lists, their items and the club-wide "Up Next" pointer.
  * All operations address the club by slug.
  */
+@MustUseReturnValues
 interface ListsRepository {
     /** All user lists in the club's display order. */
     suspend fun getLists(clubSlug: String): Result<List<WorkList>, DataError.Remote>

@@ -243,7 +243,7 @@ class ReviewsViewModel(
             clubRepository.getMembers(clubSlug).onSuccess { members -> _state.update { it.copy(members = members) } }
         }
         // Lands in observeFeatures (init), which also follows Club settings' toggles.
-        viewModelScope.launch { clubRepository.getFeatures(clubSlug) }
+        viewModelScope.launch { val _ = clubRepository.getFeatures(clubSlug) }
     }
 
     private fun loadMyScoredWorks() {

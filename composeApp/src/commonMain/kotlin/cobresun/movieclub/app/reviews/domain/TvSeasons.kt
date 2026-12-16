@@ -19,6 +19,7 @@ data class TvEpisode(
  * A season's episode listing, straight from TMDB: which episodes exist (and which
  * have aired) is TMDB's to say; which the club scored is the reviews list's.
  */
+@MustUseReturnValues
 interface TvSeasonRepository {
     suspend fun getEpisodes(showId: String, seasonNumber: Int): Result<List<TvEpisode>, DataError.Remote>
 }

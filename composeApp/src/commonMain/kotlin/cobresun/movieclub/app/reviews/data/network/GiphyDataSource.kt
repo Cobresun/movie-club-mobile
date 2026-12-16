@@ -8,6 +8,7 @@ import cobresun.movieclub.app.reviews.data.dto.GiphyResponseDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 
+@MustUseReturnValues
 interface GiphyDataSource {
     val hasKey: Boolean
     suspend fun search(query: String): Result<GiphyResponseDto, DataError.Remote>

@@ -236,7 +236,8 @@ class DailyGameViewModel(
         // result. The stats count each puzzle on its own day, so archive plays aren't sent.
         if (!board.finished && after.finished && !after.fromArchive) {
             viewModelScope.launch {
-                repository.recordResult(
+                // Stats only: a lost result never bothers the player.
+                val _ = repository.recordResult(
                     mode,
                     date,
                     guesses = after.guesses.filter { !it.hint }.map { it.work.id },
@@ -295,7 +296,7 @@ class DailyGameViewModel(
     private fun recordStart() {
         val board = _state.value.board ?: return
         if (board.fromArchive) return
-        viewModelScope.launch { repository.recordCtaClick(mode, board.puzzle.date) }
+        viewModelScope.launch { val _ = repository.recordCtaClick(mode, board.puzzle.date) }
     }
 
     private companion object {

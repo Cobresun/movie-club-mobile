@@ -100,7 +100,8 @@ class AuthViewModel(
 
     /** The server no longer knows this session (expired or revoked elsewhere). */
     private suspend fun sessionEnded() {
-        authRepository.logout()
+        // Best effort: the session is already gone server-side, so a failed sign-out changes nothing.
+        val _ = authRepository.logout()
         _state.update { it.copy(user = AsyncResult.Error(dataError = null)) }
         _navigationEvents.send(AuthNavigationEvent.NavigateToLandingPage)
     }

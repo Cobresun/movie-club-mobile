@@ -7,6 +7,7 @@ import cobresun.movieclub.app.core.domain.Result
  * Statistics-only data the reviews feed doesn't carry. Reviews and members
  * come from `ReviewsRepository` / `ClubRepository`.
  */
+@MustUseReturnValues
 interface StatsRepository {
     /**
      * Billed cast of every reviewed movie, keyed by external (TMDB) id. Heavy,

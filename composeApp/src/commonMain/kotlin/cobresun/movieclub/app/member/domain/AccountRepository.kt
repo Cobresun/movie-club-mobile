@@ -7,6 +7,7 @@ import cobresun.movieclub.app.core.domain.Result
  * The signed-in user's own account: profile and credentials.
  * Errors carry the server's message when one is available.
  */
+@MustUseReturnValues
 interface AccountRepository {
     suspend fun updateName(name: String): Result<Unit, ApiError>
 

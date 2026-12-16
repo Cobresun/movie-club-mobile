@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package cobresun.movieclub.app.core.domain
 
 sealed interface AsyncResult<out T> {

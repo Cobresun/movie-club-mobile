@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
 /** `/api/daily-game/:clubType`: public, except a signed-in player's own history. */
+@MustUseReturnValues
 interface DailyGameRepository {
     /**
      * A day's puzzle. The answer for a date never changes once drawn, so it is kept for

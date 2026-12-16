@@ -20,6 +20,7 @@ data class WatchAvailability(
 )
 
 /** Looks up streaming availability for movies and TV shows. */
+@MustUseReturnValues
 interface WatchProvidersRepository {
     /**
      * Subscription ("flatrate") services for TMDB resource [tmdbPath] (`movie/27205`,

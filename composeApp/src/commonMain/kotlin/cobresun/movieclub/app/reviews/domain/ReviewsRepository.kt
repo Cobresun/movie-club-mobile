@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
  * Reviewed works, member scores, comments and discussion prompts for a club.
  * All operations address the club by slug.
  */
+@MustUseReturnValues
 interface ReviewsRepository {
     /**
      * Reviewed works, newest first, with every current member's score. Tabs asking within
@@ -84,6 +85,7 @@ interface ReviewsRepository {
 }
 
 /** Comments members leave on a reviewed work. Only the author may edit or delete. */
+@MustUseReturnValues
 interface ReviewCommentsRepository {
     suspend fun getComments(clubSlug: String, workId: String): Result<List<ReviewComment>, DataError.Remote>
     /** A comment is text, a GIF ([gifId], a GIPHY id), or both. */

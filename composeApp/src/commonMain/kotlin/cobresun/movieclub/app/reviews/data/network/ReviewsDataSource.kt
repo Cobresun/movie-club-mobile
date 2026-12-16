@@ -26,6 +26,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import kotlinx.serialization.json.JsonElement
 
+@MustUseReturnValues
 interface ReviewsDataSource {
     suspend fun getReviews(clubSlug: String): Result<List<ReviewItemDto>, DataError.Remote>
     suspend fun updateAddedDate(clubSlug: String, listId: String, workId: String, body: AddedDateBodyDto): Result<Unit, DataError.Remote>

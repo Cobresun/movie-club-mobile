@@ -5,6 +5,7 @@ import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 
+@MustUseReturnValues
 interface MemberRepository {
     /**
      * The signed-in member and their clubs. Screens opening together share one request

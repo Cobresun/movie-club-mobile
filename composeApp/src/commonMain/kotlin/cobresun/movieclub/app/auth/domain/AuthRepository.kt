@@ -5,6 +5,7 @@ import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.EmptyResult
 import cobresun.movieclub.app.core.domain.Result
 
+@MustUseReturnValues
 interface AuthRepository {
     /** Errors carry Better Auth's own message when it sends one. */
     suspend fun login(email: String, password: String): Result<User, ApiError>

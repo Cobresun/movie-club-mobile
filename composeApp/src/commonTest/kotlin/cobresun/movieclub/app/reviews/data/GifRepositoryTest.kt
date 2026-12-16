@@ -44,9 +44,9 @@ class GifRepositoryTest {
     fun reusesAnAnswerForTheSameSearch() = runTest {
         val source = FakeSource(GiphyResponseDto(listOf(gif("a"))))
         val repo = GifRepositoryImpl(source)
-        repo.search(" cats ")
-        repo.search("cats")
-        repo.search("")
+        val _ = repo.search(" cats ")
+        val _ = repo.search("cats")
+        val _ = repo.search("")
         assertEquals(listOf("cats", ""), source.queries)
     }
 

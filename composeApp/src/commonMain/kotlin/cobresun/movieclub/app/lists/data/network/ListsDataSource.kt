@@ -21,6 +21,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
+@MustUseReturnValues
 interface ListsDataSource {
     suspend fun getLists(clubSlug: String): Result<List<WorkListDto>, DataError.Remote>
     suspend fun createList(clubSlug: String, body: ListTitleDto): Result<WorkListDto, DataError.Remote>

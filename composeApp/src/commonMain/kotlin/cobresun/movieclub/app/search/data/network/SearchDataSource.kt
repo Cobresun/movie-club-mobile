@@ -12,6 +12,7 @@ import cobresun.movieclub.app.core.domain.Constants.BASE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 
+@MustUseReturnValues
 interface SearchDataSource {
     /** A page of a TMDB movie collection: popular, now_playing, upcoming or top_rated. */
     suspend fun movieCollection(collection: String, page: Int): Result<TmdbMoviesDto, DataError.Remote>

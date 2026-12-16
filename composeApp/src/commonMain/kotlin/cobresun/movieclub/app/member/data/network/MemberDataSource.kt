@@ -9,6 +9,7 @@ import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
 import cobresun.movieclub.app.member.data.dto.CreateClubRequestDto
 import cobresun.movieclub.app.member.data.dto.CreateClubResponseDto
 
+@MustUseReturnValues
 interface MemberDataSource {
     suspend fun getMember(): Result<MemberDto, DataError.Remote>
     suspend fun getClubs(): Result<List<ClubPreviewDto>, DataError.Remote>

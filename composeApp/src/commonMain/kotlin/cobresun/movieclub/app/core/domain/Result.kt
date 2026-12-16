@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package cobresun.movieclub.app.core.domain
 
 sealed interface Result<out D, out E : Error> {
@@ -20,6 +22,7 @@ inline fun <T, E : Error, R> Result<T, E>.flatMap(map: (T) -> Result<R, E>): Res
     }
 }
 
+@IgnorableReturnValue
 inline fun <T, E : Error> Result<T, E>.onSuccess(action: (T) -> Unit): Result<T, E> {
     return when (this) {
         is Result.Error -> this
@@ -30,6 +33,7 @@ inline fun <T, E : Error> Result<T, E>.onSuccess(action: (T) -> Unit): Result<T,
     }
 }
 
+@IgnorableReturnValue
 inline fun <T, E : Error> Result<T, E>.onError(action: (E) -> Unit): Result<T, E> {
     return when (this) {
         is Result.Error -> {

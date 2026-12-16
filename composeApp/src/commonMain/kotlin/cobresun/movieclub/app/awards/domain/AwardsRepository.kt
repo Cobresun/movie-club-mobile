@@ -8,6 +8,7 @@ import cobresun.movieclub.app.core.domain.Result
  * A movie club's yearly awards: categories, nominations, member rankings and
  * results. All operations address the club by slug and a season by year.
  */
+@MustUseReturnValues
 interface AwardsRepository {
     /** Years that have an awards season, newest first. */
     suspend fun getYears(clubSlug: String): Result<List<Int>, DataError.Remote>

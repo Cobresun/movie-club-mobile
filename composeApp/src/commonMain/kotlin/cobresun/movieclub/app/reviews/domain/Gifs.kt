@@ -30,6 +30,7 @@ object Giphy {
 }
 
 /** GIPHY search, called from the app with its own key (web `useGiphy`). */
+@MustUseReturnValues
 interface GifRepository {
     /** False when the build has no GIPHY key: the comment box then offers no GIFs. */
     val isAvailable: Boolean

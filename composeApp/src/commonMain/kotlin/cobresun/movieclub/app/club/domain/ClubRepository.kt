@@ -8,6 +8,7 @@ import cobresun.movieclub.app.member.domain.Member
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
+@MustUseReturnValues
 interface ClubRepository {
     /**
      * The club's members. Like [getFeatures], served from a recent answer shared by the

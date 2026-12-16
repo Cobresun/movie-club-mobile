@@ -10,6 +10,7 @@ import cobresun.movieclub.app.core.domain.ApiError
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
 
+@MustUseReturnValues
 interface ClubDataSource {
     /** Kept on DataError.Remote: also used by ReviewsRepositoryImpl. */
     suspend fun getMembers(clubSlug: String): Result<List<MemberDto>, DataError.Remote>
