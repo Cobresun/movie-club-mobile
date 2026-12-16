@@ -5,6 +5,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import cobresun.movieclub.app.app.App
 import cobresun.movieclub.app.core.platform.AppLog
 import cobresun.movieclub.app.di.initKoin
+import cobresun.movieclub.app.theme.FollowDynamicType
 import kotlin.experimental.ExperimentalNativeApi
 
 /** Called once from Swift's `iOSApp.init`, before any view controller exists. */
@@ -21,7 +22,7 @@ fun MainViewController() = ComposeUIViewController(
         onFocusBehavior = OnFocusBehavior.DoNothing
     }
 ) {
-    App()
+    FollowDynamicType { App() }
 }
 
 /** Called from Swift's `onOpenURL` for movieclub:// (and, once associated domains exist, https) links. */
