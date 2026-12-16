@@ -1,15 +1,16 @@
 package cobresun.movieclub.app.club
 
+import cobresun.movieclub.app.club.presentation.ListedWork
 import cobresun.movieclub.app.club.presentation.workStatusLabels
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WorkStatusLabelsTest {
     private val listed = listOf(
-        Triple("1", "watch", "Watch List"),
-        Triple("2", "spooky", "Spooky Season"),
-        Triple("3", "watch", "Watch List"),
-        Triple("3", "spooky", "Spooky Season"),
+        ListedWork("1", "watch", "Watch List"),
+        ListedWork("2", "spooky", "Spooky Season"),
+        ListedWork("3", "watch", "Watch List"),
+        ListedWork("3", "spooky", "Spooky Season"),
     )
 
     @Test

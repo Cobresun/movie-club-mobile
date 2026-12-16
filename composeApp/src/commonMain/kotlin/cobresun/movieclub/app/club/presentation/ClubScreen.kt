@@ -402,7 +402,7 @@ private fun ClubAddSheet(
     LaunchedEffect(Unit) { listsViewModel.onAction(ListsAction.LoadAllItems) }
     val statusLabels = remember(toLists, listsState.allItems, listId, reviewsState.reviews) {
         val listed = (listsState.allItems as? AsyncResult.Success)?.data.orEmpty()
-            .mapNotNull { item -> item.work.externalId?.let { Triple(it, item.listId, item.listTitle) } }
+            .mapNotNull { item -> item.work.externalId?.let { ListedWork(externalId = it, listId = item.listId, listTitle = item.listTitle) } }
         workStatusLabels(
             reviewedIds = if (toLists) reviewsState.reviewedExternalIds else emptySet(),
             listed = listed,

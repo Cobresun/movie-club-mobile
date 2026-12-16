@@ -178,7 +178,7 @@ private val hotTakes = CardDef("hot-takes", "Hot takes", WrappedTone.ROSE) { ctx
 }
 
 private val tasteTwins = CardDef("taste-twins", "Who agreed with whom", WrappedTone.SKY) { ctx ->
-    val (most, least) = computeTasteSimilarity(ctx.reviews, ctx.members)
+    (val most = mostSimilar, val least = leastSimilar) = computeTasteSimilarity(ctx.reviews, ctx.members)
     if (most == null) return@CardDef emptyList()
     // A two-member club has one pair, which would be both twins and opposites.
     val samePair = least != null && least.memberA.id == most.memberA.id && least.memberB.id == most.memberB.id
