@@ -9,13 +9,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -83,12 +86,37 @@ actual fun AnimatedImage(url: String, contentDescription: String?, modifier: Mod
         // narrow and letterboxed. Size it to the frame's shape instead, as Coil does on Android;
         // a modifier that already fixes both sides (the picker's tiles) is unaffected.
         val frame = current.intrinsicSize
-        val sized = if (frame.width > 0f && frame.height > 0f) modifier.aspectRatio(frame.width / frame.height) else modifier
+        val sized = if (frame.width > 0f && frame.height > 0f) modifier.fitFrame(frame.width / frame.height) else modifier
         Image(current, contentDescription, sized, contentScale = contentScale)
     } else {
         val description = contentDescription
         Box(if (description != null) modifier.semantics { this.contentDescription = description } else modifier)
     }
+}
+
+/**
+ * The largest size of the frame's [ratio] (width / height) that fits the incoming constraints,
+ * then held to their minimums, where [contentScale] letterboxes the rest. Unlike `aspectRatio`,
+ * it never measures past the constraints: a tall GIF at a comment's fixed height, narrower than
+ * its minimum width, otherwise came out full width and many times too tall, cropped to a zoom.
+ */
+private fun Modifier.fitFrame(ratio: Float) = layout { measurable, constraints ->
+    val boundedWidth = constraints.hasBoundedWidth
+    val boundedHeight = constraints.hasBoundedHeight
+    val (width, height) = when {
+        boundedWidth && boundedHeight -> {
+            val byWidth = constraints.maxWidth / ratio
+            if (byWidth <= constraints.maxHeight) constraints.maxWidth.toFloat() to byWidth
+            else constraints.maxHeight * ratio to constraints.maxHeight.toFloat()
+        }
+        boundedWidth -> constraints.maxWidth.toFloat() to constraints.maxWidth / ratio
+        boundedHeight -> constraints.maxHeight * ratio to constraints.maxHeight.toFloat()
+        else -> return@layout measurable.measure(constraints).let { p -> layout(p.width, p.height) { p.place(0, 0) } }
+    }
+    val placeable = measurable.measure(
+        Constraints.fixed(constraints.constrainWidth(width.roundToInt()), constraints.constrainHeight(height.roundToInt())),
+    )
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** Draws the latest frame; a new frame invalidates only drawing, never layout or composition. */
