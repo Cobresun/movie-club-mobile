@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.presentation.components.Avatar
@@ -335,6 +336,12 @@ private fun CommentEditor(
             shape = MaterialTheme.shapes.small,
             minLines = if (confirmLabel == null) 1 else 3,
             maxLines = 6,
+            // Editing adds Cancel and Save to the row below, leaving no room for the count there.
+            supportingText = if (confirmLabel != null) {
+                { CharacterCount(text.length, Modifier.fillMaxWidth(), TextAlign.End) }
+            } else {
+                null
+            },
         )
         gifId?.let { id ->
             Box(Modifier.padding(top = 8.dp)) {
@@ -360,12 +367,11 @@ private fun CommentEditor(
                 GifButton(active = picking) { picking = true }
             }
             Spacer(Modifier.width(12.dp))
-            Text(
-                "${text.length}/$MAX_COMMENT",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (text.length > MAX_COMMENT * 0.9) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            if (confirmLabel == null) {
+                CharacterCount(text.length, Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             if (onCancel != null) TextButton(onClick = onCancel) { Text("Cancel") }
             if (confirmLabel != null) {
                 FilledTonalButton(onClick = { onSubmit(text.trim(), spoiler, gifId) }, enabled = canSend) { Text(confirmLabel) }
@@ -391,6 +397,18 @@ private fun CommentEditor(
             onDismiss = { picking = false },
         )
     }
+}
+
+@Composable
+private fun CharacterCount(length: Int, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
+    Text(
+        "$length/$MAX_COMMENT",
+        style = MaterialTheme.typography.labelSmall,
+        color = if (length > MAX_COMMENT * 0.9) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
 }
 
 /** Web's small bordered "GIF" toggle beside Spoiler, at a full touch target. */
