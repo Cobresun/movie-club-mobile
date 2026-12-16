@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -59,10 +60,14 @@ fun StatsScreen(
         // Share sits on the title row: the eyebrow row is shared with the shell's account avatar.
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             ClubNameLabel(state.clubName)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Same height with or without the button, so the title doesn't shift once stats load.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Statistics", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = onShare) {
-                    Icon(Icons.Outlined.Share, contentDescription = "Share statistics")
+                // Nothing to share until the club has scored something (web hides it too).
+                if ((state.data as? AsyncResult.Success)?.data?.reviews?.isNotEmpty() == true) {
+                    IconButton(onClick = onShare) {
+                        Icon(Icons.Outlined.Share, contentDescription = "Share statistics")
+                    }
                 }
             }
         }
