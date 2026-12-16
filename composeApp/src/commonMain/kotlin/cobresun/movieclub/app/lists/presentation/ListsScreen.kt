@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.lists.presentation
 
+import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -111,19 +112,23 @@ fun ListsScreen(
             ListsHeader(clubName = state.clubName, onManage = { showManage = true })
             when (val lists = state.lists) {
                 is AsyncResult.Loading -> ListsSkeleton()
-                is AsyncResult.Error -> ErrorState(
-                    message = lists.userMessage("load your lists"),
-                    onRetry = { onAction(ListsAction.Refresh) },
-                )
+                is AsyncResult.Error -> TabStateColumn {
+                    ErrorState(
+                        message = lists.userMessage("load your lists"),
+                        onRetry = { onAction(ListsAction.Refresh) },
+                    )
+                }
 
                 is AsyncResult.Success -> when {
-                    lists.data.isEmpty() -> EmptyState(
-                        icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-                        title = "No lists yet",
-                        message = "Create your first list to get started.",
-                        actionLabel = "Create list",
-                        onAction = { showManage = true },
-                    )
+                    lists.data.isEmpty() -> TabStateColumn {
+                        EmptyState(
+                            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                            title = "No lists yet",
+                            message = "Create your first list to get started.",
+                            actionLabel = "Create list",
+                            onAction = { showManage = true },
+                        )
+                    }
 
                     else -> PullToRefreshBox(
                         isRefreshing = state.isRefreshing,

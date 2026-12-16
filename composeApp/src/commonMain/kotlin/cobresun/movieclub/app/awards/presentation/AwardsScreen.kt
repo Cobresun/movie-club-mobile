@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.awards.presentation
 
+import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -87,12 +86,14 @@ fun AwardsScreen(
             Header(state, onAction)
             when (val years = state.years) {
                 is AsyncResult.Loading -> LoadingSkeleton()
-                is AsyncResult.Error -> ErrorState(
-                    message = years.userMessage("load awards"),
-                    onRetry = { onAction(AwardsAction.Refresh) },
-                )
+                is AsyncResult.Error -> TabStateColumn {
+                    ErrorState(
+                        message = years.userMessage("load awards"),
+                        onRetry = { onAction(AwardsAction.Refresh) },
+                    )
+                }
                 is AsyncResult.Success -> if (years.data.isEmpty()) {
-                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalTabBarInset.current)) {
+                    TabStateColumn {
                         EmptyState(
                             icon = Icons.Outlined.EmojiEvents,
                             title = "No awards yet",
@@ -106,10 +107,12 @@ fun AwardsScreen(
                 } else {
                     when (val season = state.season) {
                         null, is AsyncResult.Loading -> LoadingSkeleton()
-                        is AsyncResult.Error -> ErrorState(
-                            message = season.userMessage("load the ${state.selectedYear} awards"),
-                            onRetry = { onAction(AwardsAction.Refresh) },
-                        )
+                        is AsyncResult.Error -> TabStateColumn {
+                            ErrorState(
+                                message = season.userMessage("load the ${state.selectedYear} awards"),
+                                onRetry = { onAction(AwardsAction.Refresh) },
+                            )
+                        }
                         is AsyncResult.Success -> SeasonContent(state, season.data, footerHeight, onAction, onPick = { picking = it.title })
                     }
                 }

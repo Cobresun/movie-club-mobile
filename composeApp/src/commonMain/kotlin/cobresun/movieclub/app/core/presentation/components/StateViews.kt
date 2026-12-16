@@ -1,5 +1,9 @@
 package cobresun.movieclub.app.core.presentation.components
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.presentation.fadeUpOnAppear
+
+/**
+ * A club tab's full-page state (an empty or error state): it scrolls, so a large text size
+ * still reaches the action, and ends above the iOS glass tab bar ([LocalTabBarInset]),
+ * which content otherwise runs beneath.
+ */
+@Composable
+fun TabStateColumn(
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = LocalTabBarInset.current,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
+        content = content,
+    )
+}
 
 /** Friendly centered message for empty lists and searches; fades up as it appears (web EmptyState). */
 @Composable

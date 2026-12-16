@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -100,10 +101,12 @@ fun ReviewsScreen(
             }
             when (val reviews = state.reviews) {
                 is AsyncResult.Loading -> if (state.isTv) ShowListSkeleton() else GridSkeleton(minCellWidth = 150.dp)
-                is AsyncResult.Error -> ErrorState(
-                    message = reviews.userMessage("load reviews"),
-                    onRetry = { onAction(ReviewsAction.Refresh) },
-                )
+                is AsyncResult.Error -> TabStateColumn {
+                    ErrorState(
+                        message = reviews.userMessage("load reviews"),
+                        onRetry = { onAction(ReviewsAction.Refresh) },
+                    )
+                }
 
                 is AsyncResult.Success -> {
                     PullToRefreshBox(

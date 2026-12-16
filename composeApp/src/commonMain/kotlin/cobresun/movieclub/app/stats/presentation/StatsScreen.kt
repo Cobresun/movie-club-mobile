@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.stats.presentation
 
+import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import cobresun.movieclub.app.core.domain.config
 import cobresun.movieclub.app.stats.domain.computeTopActors
 import cobresun.movieclub.app.stats.domain.PersonStat
@@ -23,8 +24,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,10 +68,12 @@ fun StatsScreen(
         }
         when (val data = state.data) {
             is AsyncResult.Loading -> StatsSkeleton()
-            is AsyncResult.Error -> ErrorState(
-                message = data.userMessage("load statistics"),
-                onRetry = { onAction(StatsAction.Refresh) },
-            )
+            is AsyncResult.Error -> TabStateColumn {
+                ErrorState(
+                    message = data.userMessage("load statistics"),
+                    onRetry = { onAction(StatsAction.Refresh) },
+                )
+            }
             is AsyncResult.Success -> PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 onRefresh = { onAction(StatsAction.Refresh) },
@@ -102,7 +103,7 @@ internal fun StatsContent(
     val noun = type.config.noun
     if (reviews.isEmpty()) {
         // Scrollable so pull-to-refresh still works on the empty state.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        TabStateColumn(bottomInset = bottomInset) {
             if (onGoToReviews != null) {
                 EmptyState(
                     icon = Icons.Outlined.Insights,
