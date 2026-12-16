@@ -36,6 +36,9 @@ interface ClubRepository {
 
     suspend fun getFeatures(clubSlug: String, refresh: Boolean = false): Result<ClubFeatures, DataError.Remote>
 
+    /** The features last kept on this device, without a request (null when none); see [getFeatures]. */
+    suspend fun savedFeatures(clubSlug: String): ClubFeatures? = null
+
     /**
      * Every answer [getFeatures] or [updateFeatures] stores for the club, starting with the
      * current one if any, so screens open behind Club settings follow its toggles.

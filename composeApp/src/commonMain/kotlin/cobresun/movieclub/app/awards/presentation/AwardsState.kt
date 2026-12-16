@@ -19,6 +19,13 @@ data class AwardsState(
     val clubName: String = "",
     /** Movie club with the awards setting on; drives the bottom-bar tab. */
     val isAvailable: Boolean = false,
+    /**
+     * [isAvailable] holds what this device last knew of the club (false if nothing), so the
+     * tab bar can show its tabs at once, like web's cached club. Until then the bar waits.
+     */
+    val availabilityKnown: Boolean = false,
+    /** The server has answered [isAvailable] this session (the club name came with it). */
+    val availabilityConfirmed: Boolean = false,
     val years: AsyncResult<List<Int>> = AsyncResult.Loading,
     val selectedYear: Int? = null,
     val season: AsyncResult<AwardsSeason>? = null,

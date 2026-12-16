@@ -16,6 +16,7 @@ import cobresun.movieclub.app.club.domain.ClubRepository
 import cobresun.movieclub.app.club.domain.InviteInfo
 import cobresun.movieclub.app.core.data.OfflineKeys
 import cobresun.movieclub.app.core.data.dto.ClubPreviewDto
+import cobresun.movieclub.app.core.data.dto.ClubSettingsDto
 import cobresun.movieclub.app.core.data.SessionCaches
 import cobresun.movieclub.app.core.data.readThrough
 import cobresun.movieclub.app.core.data.saved
@@ -75,6 +76,10 @@ class ClubRepositoryImpl(
         caches.features.get(clubSlug, refresh) {
             previews.settings(clubSlug).map { it.features.toClubFeatures() }
         }
+
+    override suspend fun savedFeatures(clubSlug: String): ClubFeatures? = caches.features.saved(clubSlug) {
+        caches.offline.load(OfflineKeys.features(clubSlug), ClubSettingsDto.serializer())?.features?.toClubFeatures()
+    }
 
     override fun observeFeatures(clubSlug: String): Flow<ClubFeatures> =
         flow { emitAll(caches.features.latest(clubSlug)) }.filterNotNull()

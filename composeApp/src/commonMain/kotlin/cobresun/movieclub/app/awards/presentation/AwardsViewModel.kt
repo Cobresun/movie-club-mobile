@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 
@@ -60,7 +61,18 @@ class AwardsViewModel(
         viewModelScope.launch {
             clubRepository.observeFeatures(clubSlug).collect { features -> club?.let { applyAvailability(it, features) } }
         }
-        refreshAvailability()
+        viewModelScope.launch {
+            // What this device already knows answers first (web reads its cached club),
+            // so a club with Awards opens with the tab in place instead of popping it in.
+            val savedClub = memberRepository.savedClubs()?.firstOrNull { it.slug == clubSlug }
+            val savedFeatures = clubRepository.savedFeatures(clubSlug)
+            if (savedClub != null && savedFeatures != null) {
+                club = savedClub
+                applyAvailability(savedClub, savedFeatures)
+            }
+            _state.update { it.copy(availabilityKnown = true) }
+            checkAvailability()
+        }
     }
 
     /**
@@ -68,14 +80,19 @@ class AwardsViewModel(
      * settings) and loads the feature the first time it becomes available.
      */
     fun refreshAvailability() {
-        viewModelScope.launch {
+        viewModelScope.launch { checkAvailability() }
+    }
+
+    private suspend fun checkAvailability() {
+        coroutineScope {
             val clubs = async { memberRepository.getClubs() }
             val featuresCall = async { clubRepository.getFeatures(clubSlug) }
             val club = (clubs.await() as? Result.Success)?.data?.firstOrNull { it.slug == clubSlug }
             val features = featuresCall.await()
-            if (club == null || features !is Result.Success) return@launch
+            if (club == null || features !is Result.Success) return@coroutineScope
             this@AwardsViewModel.club = club
             applyAvailability(club, features.data)
+            _state.update { it.copy(availabilityKnown = true, availabilityConfirmed = true) }
         }
     }
 

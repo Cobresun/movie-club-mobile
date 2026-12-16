@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cobresun.movieclub.app.awards.presentation.AwardsEvent
 import cobresun.movieclub.app.awards.presentation.AwardsScreen
+import cobresun.movieclub.app.awards.presentation.AwardsState
 import cobresun.movieclub.app.awards.presentation.AwardsViewModel
 import cobresun.movieclub.app.core.domain.NewWork
 import cobresun.movieclub.app.core.domain.workType
@@ -124,9 +125,13 @@ fun ClubScreenRoot(
     // Each tab collects its own state below, so one tab's updates don't recompose
     // the shell (and every other tab). The shell only needs Awards' availability.
     val awardsAvailability by remember(awardsViewModel) {
-        awardsViewModel.state.map { it.clubName.isNotEmpty() to it.isAvailable }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(false to false)
-    val (awardsKnown, awardsAvailable) = awardsAvailability
+        awardsViewModel.state.map(::AwardsTabAvailability).distinctUntilChanged()
+    }.collectAsStateWithLifecycle(AwardsTabAvailability(awardsViewModel.state.value))
+    val awardsKnown = awardsAvailability.confirmed
+    val awardsAvailable = awardsAvailability.available
+    // The bar and the tabs wait for the restored tab and for what this device knows of
+    // Awards (both a few ms), so neither the selection nor the Awards tab pops in.
+    val shellReady = tabResolved && awardsAvailability.known
     val hapticFeedback = koinInject<HapticFeedback>()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -207,8 +212,8 @@ fun ClubScreenRoot(
             }
         }
     }
-    // The club name arrives with the availability check, so an empty name means "not known yet":
-    // don't bounce a remembered (or linked) Awards tab before the check lands.
+    // Don't bounce a remembered (or linked) Awards tab before the server's answer lands:
+    // what the device remembered may predate the setting being switched on.
     LaunchedEffect(awardsKnown, awardsAvailable, selectedTab) {
         if (awardsKnown && !awardsAvailable && selectedTab == ClubTab.AWARDS) clubViewModel.selectTab(ClubTab.REVIEWS)
     }
@@ -228,7 +233,7 @@ fun ClubScreenRoot(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         bottomBar = {
             // Wait for the restored tab, so the bar doesn't flick (or pop) from Reviews to it.
-            if (!tabResolved) return@Scaffold
+            if (!shellReady) return@Scaffold
             val tabs = remember(awardsAvailable) { clubTabs(awardsAvailable) }
             PlatformTabBar(
                 tabs = tabs,
@@ -249,8 +254,8 @@ fun ClubScreenRoot(
             ),
             label = "club-tab",
         ) { tab ->
-            // Hold the content back for the moment it takes to restore this club's last tab.
-            if (!tabResolved) return@AnimatedContent
+            // Held back with the bar, so the content is never laid out without the bar's inset.
+            if (!shellReady) return@AnimatedContent
             stateHolder.SaveableStateProvider(tab.name) {
               CompositionLocalProvider(
                 LocalSnackbarHostState provides snackbarHostState,
@@ -444,4 +449,9 @@ private fun ClubAddSheet(
             )
         },
     )
+}
+
+/** What the club shell reads of [AwardsState]. */
+private data class AwardsTabAvailability(val known: Boolean, val confirmed: Boolean, val available: Boolean) {
+    constructor(state: AwardsState) : this(state.availabilityKnown, state.availabilityConfirmed, state.isAvailable)
 }
