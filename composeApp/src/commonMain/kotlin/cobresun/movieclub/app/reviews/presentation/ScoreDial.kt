@@ -26,12 +26,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -146,6 +150,34 @@ fun ScoreDial(
         }
     }
 
+    // The field keeps its own text; the view model owns the score. Typed edits
+    // go up through snapshotFlow, other changes (dial, Score Assist) come down
+    // here, and echoes of our own edits are skipped so they can't undo typing.
+    val fieldState = remember { TextFieldState(text) }
+    val echoes = remember { ScoreFieldEchoes(text) }
+    SideEffect {
+        echoes.textToApply(text, fieldState.text.toString())?.let(fieldState::setTextAndPlaceCursorAtEnd)
+    }
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }.collect { typed ->
+            echoes.sent(typed)
+            currentOnTextChange(typed)
+        }
+    }
+    val inputTransformation = remember {
+        ScoreInputTransformation { result ->
+            if (result.corrected) rejectInput()
+            when (result.clampedTo) {
+                ScoreScale.Bound.MAX -> "Max is ${ScoreScale.format(ScoreScale.MAX)} — set to ${ScoreScale.MAX.toOneDecimal()}"
+                ScoreScale.Bound.MIN -> "Min is ${ScoreScale.format(ScoreScale.MIN)} — set to ${ScoreScale.MIN.toOneDecimal()}"
+                null -> null
+            }?.let {
+                clampNotice = it
+                noticeKey++
+            }
+        }
+    }
+
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val shadowColor = MaterialTheme.colorScheme.scrim
 
@@ -230,22 +262,10 @@ fun ScoreDial(
             val idleColor = MaterialTheme.colorScheme.onSurfaceVariant
             val underline = MaterialTheme.colorScheme.outline
             BasicTextField(
-                value = text,
-                onValueChange = { raw ->
-                    val result = ScoreScale.sanitize(raw)
-                    onTextChange(result.value)
-                    if (result.corrected) rejectInput()
-                    when (result.clampedTo) {
-                        ScoreScale.Bound.MAX -> "Max is ${ScoreScale.format(ScoreScale.MAX)} — set to ${ScoreScale.MAX.toOneDecimal()}"
-                        ScoreScale.Bound.MIN -> "Min is ${ScoreScale.format(ScoreScale.MIN)} — set to ${ScoreScale.MIN.toOneDecimal()}"
-                        null -> null
-                    }?.let {
-                        clampNotice = it
-                        noticeKey++
-                    }
-                },
+                state = fieldState,
+                inputTransformation = inputTransformation,
                 enabled = enabled,
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = MaterialTheme.typography.displaySmall.copy(
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
@@ -255,13 +275,13 @@ fun ScoreDial(
                 ),
                 cursorBrush = SolidColor(if (hasScore) bandColor else idleColor),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
+                onKeyboardAction = {
                     focusManager.clearFocus()
                     onSave()
-                }),
-                decorationBox = { inner ->
+                },
+                decorator = { inner ->
                     Box(contentAlignment = Alignment.Center) {
-                        if (text.isEmpty()) {
+                        if (fieldState.text.isEmpty()) {
                             Text(
                                 "8.5",
                                 style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
