@@ -32,7 +32,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.unit.dp
-import cobresun.movieclub.app.theme.FollowDynamicType
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.CValue
@@ -243,15 +242,13 @@ private class SheetHost(
         val ownLocals = currentCompositionLocalContext
         CompositionLocalProvider(locals) {
             val viewModelOwner = LocalViewModelStoreOwner.current
-            // A sheet is its own Compose window, so it follows Dynamic Type changes itself.
+            // Its own density too, so the sheet follows Dynamic Type changes itself.
             CompositionLocalProvider(ownLocals) {
-                FollowDynamicType {
-                    CompositionLocalProvider(LocalSheetEarlyTap provides earlyTap) {
-                        if (viewModelOwner != null) {
-                            CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelOwner) { SheetBody() }
-                        } else {
-                            SheetBody()
-                        }
+                CompositionLocalProvider(LocalSheetEarlyTap provides earlyTap) {
+                    if (viewModelOwner != null) {
+                        CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelOwner) { SheetBody() }
+                    } else {
+                        SheetBody()
                     }
                 }
             }
