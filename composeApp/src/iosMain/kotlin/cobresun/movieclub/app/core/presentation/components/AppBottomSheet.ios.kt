@@ -198,12 +198,17 @@ private class SheetHost(
 
     fun dismiss(completion: () -> Unit) {
         dismissed = true
-        afterTransition(controller) {
-            val presenting = controller.presentingViewController
-            if (presenting == null || controller.isBeingDismissed()) {
-                afterTransition(controller, completion)
-            } else {
-                presenting.dismissViewControllerAnimated(true) { completion() }
+        // Like present, never from inside composition: a sheet whose owner leaves composition
+        // goes in the middle of a measure pass, and dismissing it there drops the keyboard and
+        // re-lays out the Compose view mid-measure ("updateRootConstraints called while measuring").
+        dispatch_async(dispatch_get_main_queue()) {
+            afterTransition(controller) {
+                val presenting = controller.presentingViewController
+                if (presenting == null || controller.isBeingDismissed()) {
+                    afterTransition(controller, completion)
+                } else {
+                    presenting.dismissViewControllerAnimated(true) { completion() }
+                }
             }
         }
     }
