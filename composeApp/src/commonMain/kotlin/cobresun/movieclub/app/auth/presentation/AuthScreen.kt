@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.auth.presentation
 
+import cobresun.movieclub.app.core.presentation.bringWholeIntoView
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -320,7 +321,7 @@ private fun SignupForm(
             enabled = !isLoading,
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PersonFullName }
+            modifier = Modifier.fillMaxWidth().bringWholeIntoView().semantics { contentType = ContentType.PersonFullName }
         )
 
         EmailTextField(
@@ -394,7 +395,7 @@ private fun EmailTextField(
         isError = isError,
         supportingText = supportingText,
         keyboardOptions = EmailKeyboardOptions.copy(imeAction = ImeAction.Next),
-        modifier = Modifier.fillMaxWidth().semantics { this.contentType = contentType }
+        modifier = Modifier.fillMaxWidth().bringWholeIntoView().semantics { this.contentType = contentType }
     )
 }
 
@@ -421,7 +422,7 @@ fun PasswordTextField(
 ) {
     OutlinedSecureTextField(
         state = state,
-        modifier = modifier.fillMaxWidth().semantics { this.contentType = contentType },
+        modifier = modifier.fillMaxWidth().bringWholeIntoView().semantics { this.contentType = contentType },
         label = { Text("Password") },
         placeholder = { Text("Min $MIN_PASSWORD_LENGTH characters") },
         enabled = enabled,
