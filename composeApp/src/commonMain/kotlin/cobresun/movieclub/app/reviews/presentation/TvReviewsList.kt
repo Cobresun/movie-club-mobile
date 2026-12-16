@@ -84,6 +84,7 @@ import cobresun.movieclub.app.core.presentation.components.Avatar
 import cobresun.movieclub.app.core.presentation.components.EmptyState
 import cobresun.movieclub.app.core.presentation.components.LocalTabBarInset
 import cobresun.movieclub.app.core.presentation.components.Poster
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.components.STILL_ASPECT
 import cobresun.movieclub.app.core.presentation.components.ShimmerBox
 import cobresun.movieclub.app.core.presentation.formatShort
@@ -139,6 +140,7 @@ internal fun TvReviewsList(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp + LocalTabBarInset.current),
         modifier = Modifier.fillMaxSize(),
+        cacheWindow = PosterCacheWindow,
     ) {
         header()
         items(state.pendingWorks, key = { "pending-${it.id}" }, contentType = { "pending-show" }) { work ->

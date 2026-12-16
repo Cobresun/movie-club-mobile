@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.lists.presentation
 
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -142,6 +143,7 @@ fun ListsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                             modifier = Modifier.fillMaxSize().listGridDrag(drag),
+                            cacheWindow = PosterCacheWindow,
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "filter") {
                                 SearchFilterBar(

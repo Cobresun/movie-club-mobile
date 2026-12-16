@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.components.TabStateColumn
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -155,6 +156,7 @@ fun ReviewsScreen(
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                             modifier = Modifier.fillMaxSize(),
+                            cacheWindow = PosterCacheWindow,
                         ) {
                             if (banner != null) {
                                 item(key = "banner", span = { GridItemSpan(maxLineSpan) }) { banner() }

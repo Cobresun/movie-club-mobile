@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.search.presentation
 
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -175,6 +176,7 @@ fun AddWorkSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.weight(1f),
+                cacheWindow = PosterCacheWindow,
             ) {
                 if (lists != null) {
                     fromListsSection(

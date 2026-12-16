@@ -41,6 +41,7 @@ import cobresun.movieclub.app.core.domain.onSuccess
 import cobresun.movieclub.app.core.presentation.components.EmptyState
 import cobresun.movieclub.app.core.presentation.components.ErrorState
 import cobresun.movieclub.app.core.presentation.components.GridSkeleton
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.userMessage
 import cobresun.movieclub.app.lists.domain.ListsRepository
 import cobresun.movieclub.app.member.domain.Member
@@ -165,6 +166,7 @@ fun SharedListScreen(state: SharedListState, onBack: () -> Unit, onRetry: () -> 
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize(),
+                        cacheWindow = PosterCacheWindow,
                     ) {
                         items(items.data, key = { it.id }) { work ->
                             ListItemCard(

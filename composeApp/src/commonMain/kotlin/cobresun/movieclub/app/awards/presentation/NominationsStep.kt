@@ -1,6 +1,7 @@
 package cobresun.movieclub.app.awards.presentation
 
 import androidx.compose.foundation.text.KeyboardOptions
+import cobresun.movieclub.app.core.presentation.components.PosterCacheWindow
 import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -255,6 +256,7 @@ fun NominationPickerSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxWidth().height(520.dp),
+                    cacheWindow = PosterCacheWindow,
                 ) {
                     items(visible, key = { it.movieId }) { candidate ->
                         Column(
