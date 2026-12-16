@@ -51,7 +51,7 @@ class OfflineStore(
         val path = pathOf(key)
         val text = runCatching { fileSystem.read(path) { readUtf8() } }.getOrNull() ?: return@io null
         runCatching { storeJson.decodeFromString(serializer, text) }
-            .onFailure { runCatching { fileSystem.delete(path) } }
+            .onFailure { val _ = runCatching { fileSystem.delete(path) } }
             .getOrNull()
     }
 
@@ -69,13 +69,13 @@ class OfflineStore(
         }
     }
 
-    suspend fun remove(key: String) = io { runCatching { fileSystem.delete(pathOf(key)) }; Unit }
+    suspend fun remove(key: String) = io { val _ = runCatching { fileSystem.delete(pathOf(key)) } }
 
     /** Removes every entry whose key starts with [prefix] (e.g. one club's `club/<slug>/`). */
     suspend fun removePrefix(prefix: String) = io {
         _staleKeys.update { keys -> keys.filterTo(mutableSetOf()) { !it.startsWith(prefix) } }
         val encoded = encodeKey(prefix)
-        runCatching {
+        val _ = runCatching {
             fileSystem.list(directory).filter { it.name.startsWith(encoded) }.forEach { fileSystem.delete(it) }
         }
         Unit
@@ -83,7 +83,7 @@ class OfflineStore(
 
     suspend fun clear() = io {
         _staleKeys.value = emptySet()
-        runCatching { fileSystem.deleteRecursively(directory) }
+        val _ = runCatching { fileSystem.deleteRecursively(directory) }
         Unit
     }
 

@@ -23,6 +23,6 @@ class AppearanceSettingsImpl(
         .distinctUntilChanged()
 
     override suspend fun setThemeMode(mode: ThemeMode) {
-        runCatching { dataStore.edit { it[key] = mode.name } }
+        val _ = runCatching { dataStore.edit { it[key] = mode.name } }
     }
 }

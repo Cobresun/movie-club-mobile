@@ -30,6 +30,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -239,8 +240,23 @@ fun RangeFilterSection(
         )
         // The slider works in rail fractions so a fractional step (scores) snaps exactly.
         val stepCount = ((scale.hi - scale.lo) / option.step).roundToInt()
+        val sliderSteps = (stepCount - 1).coerceAtLeast(0)
+        val startFraction = scale.fraction(from).toFloat()
+        val endFraction = scale.fraction(to).toFloat()
+        val sliderState = remember(sliderSteps) {
+            RangeSliderState(startValue = startFraction, endValue = endFraction, steps = sliderSteps)
+        }
+        // The selection stays the source of truth (presets change it too), so the thumbs
+        // follow it on every pass; each setter clamps against the other thumb, hence the order.
+        if (startFraction > sliderState.endValue) {
+            sliderState.endValue = endFraction
+            sliderState.startValue = startFraction
+        } else {
+            sliderState.startValue = startFraction
+            sliderState.endValue = endFraction
+        }
         RangeSlider(
-            value = scale.fraction(from).toFloat()..scale.fraction(to).toFloat(),
+            state = sliderState,
             onValueChange = { range ->
                 val nextFrom = scale.valueAt(range.start.toDouble(), option.step)
                 val nextTo = maxOf(scale.valueAt(range.endInclusive.toDouble(), option.step), nextFrom)
@@ -249,7 +265,6 @@ fun RangeFilterSection(
                     onSelectionChange(scale.selectionFor(nextFrom, nextTo))
                 }
             },
-            steps = (stepCount - 1).coerceAtLeast(0),
             startThumb = { RangeThumb() },
             endThumb = { RangeThumb() },
             track = { sliderState ->

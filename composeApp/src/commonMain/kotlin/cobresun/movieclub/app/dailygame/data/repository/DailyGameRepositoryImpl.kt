@@ -98,7 +98,7 @@ class DailyGameRepositoryImpl(
             ?.takeIf { runCatching { Uuid.parse(it) }.isSuccess }
             ?.let { return it }
         val id = Uuid.random().toString()
-        runCatching { dataStore.edit { it[playerKey] = id } }
+        val _ = runCatching { dataStore.edit { it[playerKey] = id } }
         return id
     }
 

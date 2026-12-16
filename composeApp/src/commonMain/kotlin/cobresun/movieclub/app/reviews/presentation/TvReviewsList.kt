@@ -437,7 +437,7 @@ private fun RatePill(own: Double?, title: String, onClick: () -> Unit) {
             .clip(CircleShape)
             .background(if (scored) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primaryContainer)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (scored) "Your score for $title, ${ScoreScale.format(own!!)}. Change it" else "Rate $title" }
+            .semantics { contentDescription = if (scored) "Your score for $title, ${ScoreScale.format(own)}. Change it" else "Rate $title" }
             .padding(start = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

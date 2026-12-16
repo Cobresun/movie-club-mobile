@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -145,10 +146,17 @@ fun PhotoCropSheet(
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Zoom", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val zoomSlider = remember {
+                    SliderState(
+                        value = crop.zoom.toFloat(),
+                        trackRange = AvatarCrop.MIN_ZOOM.toFloat()..AvatarCrop.MAX_ZOOM.toFloat(),
+                    )
+                }
+                // Pinching zooms too, so the thumb follows the crop rather than owning the value.
+                zoomSlider.value = crop.zoom.toFloat()
                 Slider(
-                    value = crop.zoom.toFloat(),
+                    state = zoomSlider,
                     onValueChange = { crop = AvatarCrop.zoomTo(size, crop, it.toDouble()) },
-                    valueRange = AvatarCrop.MIN_ZOOM.toFloat()..AvatarCrop.MAX_ZOOM.toFloat(),
                     modifier = Modifier.weight(1f).semantics { contentDescription = "Zoom" },
                 )
             }

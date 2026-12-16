@@ -32,7 +32,7 @@ fun createResilientOkHttpEngine(context: Context): HttpClientEngine {
         .retryOnConnectionFailure(true)
         .build()
 
-    runCatching {
+    val _ = runCatching {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         connectivity?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = pool.evictAll()

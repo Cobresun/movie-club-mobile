@@ -80,7 +80,7 @@ fun WatchProvidersSection(
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = availability.link != null) {
-                            availability.link?.let { runCatching { uriHandler.openUri(it) } }
+                            availability.link?.let { val _ = runCatching { uriHandler.openUri(it) } }
                         },
                 )
             }

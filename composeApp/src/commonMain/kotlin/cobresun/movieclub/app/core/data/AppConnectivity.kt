@@ -31,7 +31,7 @@ class AppConnectivity(
 
     override fun retry() {
         scope.launch {
-            runCatching { onReconnect() }
+            val _ = runCatching { onReconnect() }
             _reconnected.tryEmit(Unit)
         }
     }
@@ -41,8 +41,8 @@ class AppConnectivity(
             var wasOnline: Boolean? = null
             monitor.isOnline.collect { online ->
                 if (online && wasOnline == false) {
-                    runCatching { onReconnect() }
-                    runCatching { sendQueued() }
+                    val _ = runCatching { onReconnect() }
+                    val _ = runCatching { sendQueued() }
                     _reconnected.tryEmit(Unit)
                 } else if (online && wasOnline == null) {
                     // Launch: only screens showing a queued write need to reload.

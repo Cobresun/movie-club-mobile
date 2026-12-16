@@ -36,7 +36,7 @@ class DailyGameStoreImpl(
         .catch { emit(emptyMap()) }
 
     override suspend fun saveDay(mode: DailyGameMode, date: LocalDate, record: DailyGameDayRecord) {
-        runCatching {
+        val _ = runCatching {
             dataStore.edit { prefs ->
                 val stored = decode(prefs[key(mode)])
                 val next = stored.copy(days = stored.days + (date.toString() to record.toStored()))

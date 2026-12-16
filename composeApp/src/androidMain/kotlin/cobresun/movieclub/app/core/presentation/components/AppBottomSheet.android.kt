@@ -21,7 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,8 +49,9 @@ private class MaterialSheetState(val state: SheetState) : AppSheetState {
 actual fun rememberAppSheetState(confirmHide: () -> Boolean): AppSheetState {
     val currentConfirmHide by rememberUpdatedState(confirmHide)
     // Single-state sheets (the web's default) skip the half-open stop.
-    val state = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
+    val state = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         confirmValueChange = { it != SheetValue.Hidden || currentConfirmHide() },
     )
     return remember(state) { MaterialSheetState(state) }

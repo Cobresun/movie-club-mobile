@@ -130,7 +130,7 @@ private class CubeEdgeOverscroll : OverscrollEffect {
     }
 
     override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
-        performFling(velocity)
+        val _ = performFling(velocity)
         if (pull != 0f) animate(pull, 0f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f)) { value, _ -> pull = value }
     }
 }

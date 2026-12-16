@@ -17,6 +17,6 @@ class CollapsedListsStoreImpl(
         runCatching { dataStore.data.first()[key(clubSlug)] }.getOrNull().orEmpty()
 
     override suspend fun set(clubSlug: String, listIds: Set<String>) {
-        runCatching { dataStore.edit { it[key(clubSlug)] = listIds } }
+        val _ = runCatching { dataStore.edit { it[key(clubSlug)] = listIds } }
     }
 }

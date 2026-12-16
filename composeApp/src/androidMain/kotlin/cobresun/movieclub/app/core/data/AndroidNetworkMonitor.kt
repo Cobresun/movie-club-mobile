@@ -15,7 +15,7 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
     override val isOnline: StateFlow<Boolean> = online.asStateFlow()
 
     init {
-        runCatching {
+        val _ = runCatching {
             manager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                     online.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)

@@ -17,13 +17,13 @@ class LastClubStoreImpl(
     override suspend fun get(): String? = runCatching { dataStore.data.first()[key] }.getOrNull()
 
     override suspend fun set(slug: String) {
-        runCatching { dataStore.edit { it[key] = slug } }
+        val _ = runCatching { dataStore.edit { it[key] = slug } }
     }
 
     override suspend fun getSection(slug: String): String? =
         runCatching { dataStore.data.first()[sectionKey(slug)] }.getOrNull()
 
     override suspend fun setSection(slug: String, section: String) {
-        runCatching { dataStore.edit { it[sectionKey(slug)] = section } }
+        val _ = runCatching { dataStore.edit { it[sectionKey(slug)] = section } }
     }
 }
