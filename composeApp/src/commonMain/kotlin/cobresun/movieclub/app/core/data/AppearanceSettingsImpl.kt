@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import cobresun.movieclub.app.core.domain.AppearanceSettings
 import cobresun.movieclub.app.core.domain.ThemeMode
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -23,6 +24,6 @@ class AppearanceSettingsImpl(
         .distinctUntilChanged()
 
     override suspend fun setThemeMode(mode: ThemeMode) {
-        val _ = runCatching { dataStore.edit { it[key] = mode.name } }
+        val _ = runSuspendCatching { dataStore.edit { it[key] = mode.name } }
     }
 }

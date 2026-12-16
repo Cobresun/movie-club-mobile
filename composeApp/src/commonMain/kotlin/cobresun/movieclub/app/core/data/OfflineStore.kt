@@ -2,6 +2,7 @@ package cobresun.movieclub.app.core.data
 
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
+import cobresun.movieclub.app.core.platform.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +66,7 @@ class OfflineStore(
                 val temp = directory / "${target.name}.tmp"
                 fileSystem.write(temp) { writeUtf8(text) }
                 fileSystem.atomicMove(temp, target)
-            }
+            }.onFailure { AppLog.w("OfflineStore", "Couldn't keep $key for offline use", it) }
         }
     }
 

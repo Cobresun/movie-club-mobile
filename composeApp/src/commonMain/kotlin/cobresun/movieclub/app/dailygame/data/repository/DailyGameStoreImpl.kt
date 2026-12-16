@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import cobresun.movieclub.app.dailygame.data.dto.StoredDaysDto
 import cobresun.movieclub.app.dailygame.data.mappers.toDays
 import cobresun.movieclub.app.dailygame.data.mappers.toStored
@@ -36,7 +37,7 @@ class DailyGameStoreImpl(
         .catch { emit(emptyMap()) }
 
     override suspend fun saveDay(mode: DailyGameMode, date: LocalDate, record: DailyGameDayRecord) {
-        val _ = runCatching {
+        val _ = runSuspendCatching {
             dataStore.edit { prefs ->
                 val stored = decode(prefs[key(mode)])
                 val next = stored.copy(days = stored.days + (date.toString() to record.toStored()))

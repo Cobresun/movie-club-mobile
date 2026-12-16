@@ -1,6 +1,8 @@
 package cobresun.movieclub.app.core.data
 
 import cobresun.movieclub.app.core.domain.Connectivity
+import cobresun.movieclub.app.core.domain.runSuspendCatching
+import cobresun.movieclub.app.core.platform.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +33,7 @@ class AppConnectivity(
 
     override fun retry() {
         scope.launch {
-            val _ = runCatching { onReconnect() }
+            markStale()
             _reconnected.tryEmit(Unit)
         }
     }
@@ -41,15 +43,29 @@ class AppConnectivity(
             var wasOnline: Boolean? = null
             monitor.isOnline.collect { online ->
                 if (online && wasOnline == false) {
-                    val _ = runCatching { onReconnect() }
-                    val _ = runCatching { sendQueued() }
+                    markStale()
+                    sendQueuedOrNothing()
                     _reconnected.tryEmit(Unit)
                 } else if (online && wasOnline == null) {
                     // Launch: only screens showing a queued write need to reload.
-                    if (runCatching { sendQueued() }.getOrDefault(false)) _reconnected.tryEmit(Unit)
+                    if (sendQueuedOrNothing()) _reconnected.tryEmit(Unit)
                 }
                 wasOnline = online
             }
         }
+    }
+
+    // A failing hook mustn't stop screens hearing about the reconnect; a cancelled one stops it all.
+    private suspend fun markStale() {
+        runSuspendCatching { onReconnect() }.onFailure { AppLog.w(TAG, "Marking answers stale on reconnect failed", it) }
+    }
+
+    private suspend fun sendQueuedOrNothing(): Boolean =
+        runSuspendCatching { sendQueued() }
+            .onFailure { AppLog.w(TAG, "Sending writes queued offline failed", it) }
+            .getOrDefault(false)
+
+    private companion object {
+        const val TAG = "Connectivity"
     }
 }

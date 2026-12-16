@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import io.ktor.http.Cookie
 import io.ktor.http.Url
 import io.ktor.http.parseServerSetCookieHeader
@@ -30,7 +31,7 @@ class SessionCookieStorageImpl(
 
     private fun encode(cookies: List<Cookie>): String = cookies.joinToString(COOKIE_SEPARATOR) { renderSetCookieHeader(it) }
 
-    private suspend fun stored(): List<Cookie> = runCatching { decode(dataStore.data.first()[cookieKey]) }.getOrDefault(emptyList())
+    private suspend fun stored(): List<Cookie> = runSuspendCatching { decode(dataStore.data.first()[cookieKey]) }.getOrDefault(emptyList())
 
     override suspend fun get(requestUrl: Url): List<Cookie> = CookieJar.select(stored(), requestUrl, now())
 

@@ -7,6 +7,7 @@ import cobresun.movieclub.app.club.domain.ClubValidation
 import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.domain.map
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import cobresun.movieclub.app.core.domain.toAsyncResult
 import cobresun.movieclub.app.core.platform.ClipboardManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +55,6 @@ class ClubInviteViewModel(
     /** Returns whether the link reached the clipboard. */
     suspend fun copyLink(): Boolean {
         val link = (_state.value.inviteLink as? AsyncResult.Success)?.data ?: return false
-        return runCatching { clipboardManager.copyToClipboard(link) }.isSuccess
+        return runSuspendCatching { clipboardManager.copyToClipboard(link) }.isSuccess
     }
 }

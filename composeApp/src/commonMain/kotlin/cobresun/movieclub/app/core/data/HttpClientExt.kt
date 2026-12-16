@@ -2,6 +2,7 @@ package cobresun.movieclub.app.core.data
 
 import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.Result
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
@@ -51,7 +52,7 @@ suspend inline fun <reified T> responseToResult(
     var remote = statusToRemote(status)
     if (remote == DataError.Remote.UNKNOWN) {
         // Better Auth can also say "email not verified" in a 4xx body.
-        val message = runCatching { parseServerMessage(response.bodyAsText()) }.getOrNull()
+        val message = runSuspendCatching { parseServerMessage(response.bodyAsText()) }.getOrNull()
         if (message != null && message.contains("email", ignoreCase = true) && message.contains("verif", ignoreCase = true)) {
             remote = DataError.Remote.EMAIL_NOT_CONFIRMED
         }

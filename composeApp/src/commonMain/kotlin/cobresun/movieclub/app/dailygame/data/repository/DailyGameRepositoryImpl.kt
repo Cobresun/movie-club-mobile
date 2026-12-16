@@ -11,6 +11,7 @@ import cobresun.movieclub.app.core.domain.DataError
 import cobresun.movieclub.app.core.domain.EmptyResult
 import cobresun.movieclub.app.core.domain.Result
 import cobresun.movieclub.app.core.domain.map
+import cobresun.movieclub.app.core.domain.runSuspendCatching
 import cobresun.movieclub.app.dailygame.data.dto.DailyGameCtaClickBodyDto
 import cobresun.movieclub.app.dailygame.data.dto.DailyGamePuzzleDto
 import cobresun.movieclub.app.dailygame.data.dto.DailyGameResultBodyDto
@@ -94,11 +95,11 @@ class DailyGameRepositoryImpl(
      */
     @OptIn(ExperimentalUuidApi::class)
     private suspend fun playerId(): String {
-        runCatching { dataStore.data.first()[playerKey] }.getOrNull()
+        runSuspendCatching { dataStore.data.first()[playerKey] }.getOrNull()
             ?.takeIf { runCatching { Uuid.parse(it) }.isSuccess }
             ?.let { return it }
         val id = Uuid.random().toString()
-        val _ = runCatching { dataStore.edit { it[playerKey] = id } }
+        val _ = runSuspendCatching { dataStore.edit { it[playerKey] = id } }
         return id
     }
 
