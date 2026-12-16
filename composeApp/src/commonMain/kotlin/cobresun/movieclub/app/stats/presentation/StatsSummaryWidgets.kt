@@ -104,7 +104,7 @@ private fun TotalsTiles(row: TotalsRow, clubType: ClubType) {
         SummaryTile(
             icon = clubType.countIcon(),
             value = groupThousands(works.toLong()),
-            label = "${clubType.countLabel()} $period",
+            label = "${clubType.config.countLabelFor(summary.workCount)} $period",
             detail = row.yourCount?.let { "you rated $it" },
             modifier = Modifier.fillMaxSize(),
         )
@@ -137,9 +137,6 @@ private fun ClubType.countIcon(): ImageVector = when (this) {
     ClubType.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
     ClubType.TV -> Icons.Outlined.LiveTv
 }
-
-/** Web `clubTypeStats(type).countLabel`. */
-private fun ClubType.countLabel(): String = config.stats.countLabel
 
 @Composable
 private fun SummaryTile(

@@ -23,7 +23,7 @@ sealed interface WrappedCardContent {
         val year: Int,
         val clubType: ClubType,
         val workCount: Int,
-        /** "movies watched" / "books read". */
+        /** "movies watched" / "books read", or "movie watched" for one. */
         val countLabel: String,
         val memberCount: Int,
     ) : WrappedCardContent
@@ -42,7 +42,7 @@ sealed interface WrappedCardContent {
     data class TasteTwins(
         val twins: PairSimilarity,
         val opposites: PairSimilarity?,
-        /** "movies" / "books". */
+        /** "movies" / "books", agreeing with the twins' shared count. */
         val countNoun: String,
     ) : WrappedCardContent
 
@@ -66,7 +66,7 @@ sealed interface WrappedCardContent {
     data class Volume(
         val unit: VolumeUnit,
         val value: Long,
-        /** "hours watched" / "pages read". */
+        /** "hours watched" / "pages read", or "hour watched" for one. */
         val unitLabel: String,
         val detail: String,
     ) : WrappedCardContent
@@ -115,8 +115,6 @@ private const val MIN_PERSON_WORKS = 2
 /** With one work, "how many hours?" is just that work's runtime. */
 private const val MIN_WORKS_FOR_VOLUME_TRIVIA = 2
 
-/** "movies", "books", "episodes" (web `clubTypeStats(type).pluralNoun`). */
-private fun countNoun(type: ClubType): String = type.config.stats.pluralNoun.lowercase()
 private fun singularNoun(type: ClubType): String = type.config.noun
 
 private fun minutesWatched(ctx: WrappedContext): Int =
@@ -134,7 +132,6 @@ private fun triviaDef(
 ) = CardDef(key, label, tone) { ctx ->
     listOfNotNull(trivia(ctx, "${ctx.year}-$key")?.let { WrappedCardContent.Trivia(it) })
 }
-private fun countLabel(type: ClubType): String = type.config.stats.countLabel
 
 /** JavaScript's `toFixed(1)`: always one decimal place ("7.0", "-2.5"). */
 fun Double.toFixed1(): String {
@@ -149,7 +146,7 @@ private val intro = CardDef("intro", "Club Wrapped", WrappedTone.VIOLET) { ctx -
             year = ctx.year,
             clubType = ctx.clubType,
             workCount = ctx.reviews.size,
-            countLabel = countLabel(ctx.clubType),
+            countLabel = ctx.clubType.config.countLabelFor(ctx.reviews.size),
             memberCount = activeMemberCount(ctx.reviews, ctx.members),
         )
     )
@@ -182,7 +179,7 @@ private val tasteTwins = CardDef("taste-twins", "Who agreed with whom", WrappedT
     if (most == null) return@CardDef emptyList()
     // A two-member club has one pair, which would be both twins and opposites.
     val samePair = least != null && least.memberA.id == most.memberA.id && least.memberB.id == most.memberB.id
-    listOf(WrappedCardContent.TasteTwins(most, if (samePair) null else least, countNoun(ctx.clubType)))
+    listOf(WrappedCardContent.TasteTwins(most, if (samePair) null else least, ctx.clubType.config.nounFor(most.sharedCount)))
 }
 
 private val closestMatches = CardDef("closest-matches", "Closest matches", WrappedTone.VIOLET) { ctx ->
@@ -196,14 +193,14 @@ private val closestMatches = CardDef("closest-matches", "Closest matches", Wrapp
         .map { WrappedCardContent.ClosestMatches(it) }
 }
 
-private fun personCard(person: PersonStat?, noun: String): List<WrappedCardContent> {
+private fun personCard(person: PersonStat?, type: ClubType): List<WrappedCardContent> {
     if (person == null || person.workCount < MIN_PERSON_WORKS) return emptyList()
     return listOf(
         WrappedCardContent.Person(
             name = person.name,
             imageUrl = person.imageUrl,
             workCount = person.workCount,
-            countNoun = noun,
+            countNoun = type.config.nounFor(person.workCount),
             averageScore = person.averageScore,
             works = person.works,
         )
@@ -215,13 +212,15 @@ private val hoursWatched = CardDef("hours-watched", "Time together", WrappedTone
     val minutes = minutesWatched(ctx)
     if (minutes == 0) return@CardDef emptyList()
     val days = minutes / (60.0 * 24)
+    val hours = (minutes / 60.0).roundToInt()
+    val movieCount = countLabel(movies.size, "movie")
     listOf(
         WrappedCardContent.Volume(
             unit = VolumeUnit.HOURS,
-            value = (minutes / 60.0).roundToInt().toLong(),
-            unitLabel = "hours watched",
-            detail = if (days >= 1) "${movies.size} movies, or ${days.toFixed1()} days of non-stop viewing."
-            else "Across ${movies.size} movies.",
+            value = hours.toLong(),
+            unitLabel = if (hours == 1) "hour watched" else "hours watched",
+            detail = if (days >= 1) "$movieCount, or ${days.toFixed1()} days of non-stop viewing."
+            else "Across $movieCount.",
         )
     )
 }
@@ -234,18 +233,18 @@ private val pagesRead = CardDef("pages-read", "Time together", WrappedTone.BLUE)
         WrappedCardContent.Volume(
             unit = VolumeUnit.PAGES,
             value = pages.toLong(),
-            unitLabel = "pages read",
-            detail = "Across ${books.size} books.",
+            unitLabel = if (pages == 1) "page read" else "pages read",
+            detail = "Across ${countLabel(books.size, "book")}.",
         )
     )
 }
 
 private val topDirector = CardDef("top-director", "Most-watched director", WrappedTone.AMBER) { ctx ->
-    personCard(computeTopDirectors(ctx.movies).firstOrNull(), countNoun(ctx.clubType))
+    personCard(computeTopDirectors(ctx.movies).firstOrNull(), ctx.clubType)
 }
 
 private val topAuthor = CardDef("top-author", "Most-read author", WrappedTone.AMBER) { ctx ->
-    personCard(computeTopAuthors(ctx.books).firstOrNull(), countNoun(ctx.clubType))
+    personCard(computeTopAuthors(ctx.books).firstOrNull(), ctx.clubType)
 }
 
 private val hoursTrivia = triviaDef("hours-trivia", "Guess the hours", WrappedTone.BLUE) { ctx, seed ->

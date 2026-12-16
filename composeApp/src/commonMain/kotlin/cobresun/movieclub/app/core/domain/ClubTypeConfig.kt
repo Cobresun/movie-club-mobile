@@ -28,6 +28,12 @@ data class ClubTypeConfig(
     val supportsRecommendations: Boolean,
     val stats: StatsCopy,
 ) {
+    /** What [count] works are called: "movie" for one, else "movies". */
+    fun nounFor(count: Int): String = if (count == 1) noun else stats.pluralNoun.lowercase()
+
+    /** Under a total of [count]: "movie watched" for one, else [StatsCopy.countLabel] ("movies watched"). */
+    fun countLabelFor(count: Int): String = if (count == 1) "$noun $finishedVerb" else stats.countLabel
+
     /** Statistics copy (web `StatsConfig`). */
     data class StatsCopy(
         /** "Movies", "Books", "Episodes". */

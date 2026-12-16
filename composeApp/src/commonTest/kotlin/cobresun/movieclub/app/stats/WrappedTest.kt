@@ -178,8 +178,19 @@ class WrappedTest {
         val intro = cards.first().content as WrappedCardContent.Intro
         assertEquals(1, intro.workCount)
         assertEquals(2, intro.memberCount)
-        assertEquals("movies watched", intro.countLabel)
+        assertEquals("movie watched", intro.countLabel)
         assertEquals(WrappedTone.VIOLET, cards.first().tone)
+    }
+
+    @Test fun introCountLabelAgreesWithTheCountForEachClubType() {
+        fun introLabel(reviews: List<Review>, type: ClubType) =
+            (deck(reviews, type = type).first().content as WrappedCardContent.Intro).countLabel
+        assertEquals("movie watched", introLabel(listOf(movie("1")), ClubType.MOVIE))
+        assertEquals("movies watched", introLabel(listOf(movie("1"), movie("2")), ClubType.MOVIE))
+        assertEquals("book read", introLabel(listOf(book("1", mapOf("a" to 5.0))), ClubType.BOOK))
+        assertEquals("books read", introLabel(listOf(book("1", mapOf("a" to 5.0)), book("2", mapOf("a" to 6.0))), ClubType.BOOK))
+        assertEquals("episode watched", introLabel(listOf(movie("1")), ClubType.TV))
+        assertEquals("episodes watched", introLabel(listOf(movie("1"), movie("2")), ClubType.TV))
     }
 
     @Test fun fullMovieDeckFollowsTheWebOrder() {
@@ -233,11 +244,29 @@ class WrappedTest {
         val short = deck(listOf(movie("1", runtime = 90))).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
         assertEquals(2, short.value)
         assertEquals("hours watched", short.unitLabel)
-        assertEquals("Across 1 movies.", short.detail)
+        assertEquals("Across 1 movie.", short.detail)
+
+        val hour = deck(listOf(movie("1", runtime = 65))).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
+        assertEquals(1, hour.value)
+        assertEquals("hour watched", hour.unitLabel)
+
+        val two = deck(listOf(movie("1", runtime = 50), movie("2", runtime = 50))).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
+        assertEquals("Across 2 movies.", two.detail)
 
         val long = deck((1..12).map { movie("$it", runtime = 150) }).first { it.id == "hours-watched" }.content as WrappedCardContent.Volume
         assertEquals(30, long.value)
         assertEquals("12 movies, or 1.3 days of non-stop viewing.", long.detail)
+    }
+
+    @Test fun pagesReadAgreeWithASingleBookOrPage() {
+        val one = deck(listOf(book("1", mapOf("a" to 5.0), pages = 320)), type = ClubType.BOOK)
+            .first { it.id == "pages-read" }.content as WrappedCardContent.Volume
+        assertEquals("pages read", one.unitLabel)
+        assertEquals("Across 1 book.", one.detail)
+
+        val page = deck(listOf(book("1", mapOf("a" to 5.0), pages = 1)), type = ClubType.BOOK)
+            .first { it.id == "pages-read" }.content as WrappedCardContent.Volume
+        assertEquals("page read", page.unitLabel)
     }
 
     @Test fun timeTogetherIsDroppedWithoutRuntimes() {
