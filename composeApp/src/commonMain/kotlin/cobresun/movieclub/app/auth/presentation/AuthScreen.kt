@@ -429,13 +429,10 @@ fun PasswordTextField(
         textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.System,
         trailingIcon = {
             IconButton(onClick = onShowPasswordToggle) {
+                // Shows the action, like Profile's: an open eye to show, a crossed one to hide.
                 Icon(
-                    imageVector = if (showPassword) {
-                        Icons.Filled.Visibility
-                    } else {
-                        Icons.Filled.VisibilityOff
-                    },
-                    contentDescription = "Toggle password visibility"
+                    imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (showPassword) "Hide password" else "Show password",
                 )
             }
         }
