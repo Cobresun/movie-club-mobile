@@ -295,7 +295,6 @@ private fun PageDots(pager: PagerState) {
     val reduced = rememberReducedMotion()
     Row(
         Modifier.semantics { contentDescription = "Page ${pager.currentPage + 1} of ${pager.pageCount}" },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(pager.pageCount) { index ->
@@ -304,10 +303,10 @@ private fun PageDots(pager: PagerState) {
             val color by animateColorAsState(
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
             )
-            // A 24dp touch target around each dot; the row as a whole is the swipe target.
+            // Touch targets sit edge to edge (at least 24dp wide) so a tap near a dot never misses.
             Box(
                 Modifier
-                    .size(width = width + 8.dp, height = 24.dp)
+                    .size(width = width + 16.dp, height = 32.dp)
                     .clip(CircleShape)
                     .clearAndSetSemantics { }
                     .clickable(interactionSource = null, indication = null) {
