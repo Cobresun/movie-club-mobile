@@ -26,3 +26,5 @@ internal actual fun SystemChromeAppearance(darkTheme: Boolean, followSystem: Boo
         }
     }
 }
+
+actual val usesMaterialExpressive: Boolean = false

@@ -1,7 +1,8 @@
 package cobresun.movieclub.app.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -48,8 +49,11 @@ fun AppTheme(
 ) {
     SystemChromeAppearance(darkTheme, followSystem)
     CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
-        MaterialTheme(
+        // Every slot is passed, so the expressive theme's own defaults (baseline shapes and
+        // type, its light color scheme) never apply: only the motion differs per platform.
+        MaterialExpressiveTheme(
             colorScheme = if (darkTheme) MovieClubDarkColorScheme else MovieClubLightColorScheme,
+            motionScheme = platformMotionScheme(),
             shapes = MovieClubShapes,
             typography = MovieClubTypography,
             content = content
@@ -64,3 +68,15 @@ fun AppTheme(
  */
 @Composable
 internal expect fun SystemChromeAppearance(darkTheme: Boolean, followSystem: Boolean)
+
+/**
+ * Whether this platform draws Material 3 Expressive: Android does (spring motion with
+ * overshoot, wavy progress, connected button groups); iOS doesn't. Its chrome is native UIKit
+ * (tab bar, sheets) that moves with critically damped springs, so bouncy Compose motion or
+ * Material-only components beside it would feel foreign; there it keeps standard motion
+ * and iOS idioms.
+ */
+expect val usesMaterialExpressive: Boolean
+
+private fun platformMotionScheme(): MotionScheme =
+    if (usesMaterialExpressive) MotionScheme.expressive() else MotionScheme.standard()

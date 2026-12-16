@@ -42,3 +42,5 @@ internal actual fun SystemChromeAppearance(darkTheme: Boolean, followSystem: Boo
 }
 
 private const val APPEARANCE_SETTLE_MILLIS = 500L
+
+actual val usesMaterialExpressive: Boolean = true
