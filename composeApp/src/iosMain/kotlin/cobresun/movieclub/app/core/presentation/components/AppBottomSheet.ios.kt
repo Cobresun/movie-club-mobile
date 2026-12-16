@@ -255,7 +255,7 @@ private class SheetHost(
                     .windowInsetsPadding(
                         WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     )
-                    .measureNaturalHeight(),
+                    .measureNaturalHeight(WindowInsets.ime, WindowInsets.navigationBars),
             ) {
                 Column(modifier) {
                     if (!transparentHandle) Spacer(Modifier.height(grabberAreaHeight))
@@ -268,11 +268,17 @@ private class SheetHost(
     /**
      * Lays the content out as tall as it wants (up to the sheet's largest size) rather than
      * as tall as the sheet currently is, and reports that height for the detent.
+     *
+     * The keyboard can't push a full-height sheet any higher, so while it is up the content
+     * gets the room above it (its results end above the keyboard and scroll into view) and
+     * the detent is still told the full height.
      */
-    private fun Modifier.measureNaturalHeight() = layout { measurable, constraints ->
-        val cap = if (maxHeight > 0) (maxHeight * density).toInt() else constraints.maxHeight
+    private fun Modifier.measureNaturalHeight(ime: WindowInsets, navigationBars: WindowInsets) = layout { measurable, constraints ->
+        val keyboard = (ime.getBottom(this) - navigationBars.getBottom(this)).coerceAtLeast(0)
+        val cap = if (maxHeight > 0) (maxHeight * density).toInt() - keyboard else constraints.maxHeight
         val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = maxOf(cap, constraints.minHeight)))
-        onContentHeight(placeable.height / density.toDouble())
+        val wanted = if (keyboard > 0 && placeable.height >= cap) placeable.height + keyboard else placeable.height
+        onContentHeight(wanted / density.toDouble())
         layout(placeable.width, placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
             placeable.place(0, 0)
         }
