@@ -57,7 +57,9 @@ internal fun ReviewCard(
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            // Keeps the last line (the date when nobody has scored) clear of the rounded corner's clip.
+            .padding(bottom = 6.dp),
     ) {
         Box {
             Poster(work.imageUrl, work.title, Modifier.fillMaxWidth())
