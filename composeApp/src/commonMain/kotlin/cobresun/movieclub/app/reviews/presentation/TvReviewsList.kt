@@ -56,8 +56,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +73,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cobresun.movieclub.app.core.domain.AsyncResult
 import cobresun.movieclub.app.core.domain.TvAddress
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.clubType
@@ -86,7 +94,6 @@ import cobresun.movieclub.app.reviews.domain.ReviewTree
 import cobresun.movieclub.app.reviews.domain.ScoreScale
 import cobresun.movieclub.app.reviews.domain.SeasonNode
 import cobresun.movieclub.app.reviews.domain.ShowNode
-import cobresun.movieclub.app.core.domain.AsyncResult
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import org.koin.compose.koinInject
@@ -165,12 +172,14 @@ internal fun TvReviewsList(
             val rows = season?.let { state.episodeRows(show, it) }.orEmpty()
             val listing = season?.let { state.tv.seasonEpisodes[TvListState.seasonKey(show.showId, it.seasonNumber)] }
             val hasBody = isOpen
+            // Web rings the whole card; an open card is several items, so each piece draws its edges.
+            val glow = show.showId in state.tv.justAddedShowIds
             item(key = showKey(show.showId), contentType = "show") {
                 ShowHeader(
                     show = show,
                     state = state,
                     open = isOpen,
-                    glow = show.showId in state.tv.justAddedShowIds,
+                    glow = glow,
                     shape = if (hasBody) TopShape else CardShape,
                     onToggle = {
                         haptics.performLightPulse()
@@ -184,7 +193,7 @@ internal fun TvReviewsList(
             if (!isOpen) return@forEach
             if (show.seasons.isEmpty()) {
                 item(key = "${show.showId}-no-seasons", contentType = "note") {
-                    Segment(BottomShape, Modifier.animateItem()) {
+                    Segment(BottomShape, Modifier.animateItem(), glow) {
                         Note("This show's seasons haven't loaded yet.")
                     }
                 }
@@ -192,7 +201,7 @@ internal fun TvReviewsList(
             }
             val selected = season ?: return@forEach
             item(key = "${show.showId}-seasons", contentType = "season-tabs") {
-                Segment(MiddleShape, Modifier.animateItem()) {
+                Segment(MiddleShape, Modifier.animateItem(), glow) {
                     SeasonChips(show, selected.seasonNumber) {
                         haptics.performTick()
                         onAction(ReviewsAction.SelectSeason(show.showId, it))
@@ -203,7 +212,7 @@ internal fun TvReviewsList(
                 LaunchedEffect(show.showId, selected.seasonNumber) {
                     onAction(ReviewsAction.LoadSeason(show.showId, selected.seasonNumber))
                 }
-                Segment(if (rows.isEmpty()) BottomShape else MiddleShape, Modifier.animateItem()) {
+                Segment(if (rows.isEmpty()) BottomShape else MiddleShape, Modifier.animateItem(), glow) {
                     SeasonSummary(
                         show = show,
                         season = selected,
@@ -221,7 +230,7 @@ internal fun TvReviewsList(
                 }
             }
             items(rows, key = { "${show.showId}-${selected.seasonNumber}-${it.card.episodeNumber}" }, contentType = { "episode" }) { row ->
-                Segment(if (row === rows.last()) BottomShape else MiddleShape, Modifier.animateItem()) {
+                Segment(if (row === rows.last()) BottomShape else MiddleShape, Modifier.animateItem(), glow) {
                     EpisodeRowItem(
                         row = row,
                         members = state.members,
@@ -291,14 +300,44 @@ private val BottomShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16
 
 /** A piece of an open show's card: the same surface, so the pieces read as one card. */
 @Composable
-private fun Segment(shape: Shape, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Segment(shape: Shape, modifier: Modifier = Modifier, glow: Boolean = false, content: @Composable () -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .cardGlow(glowColor(glow), shape)
             .padding(bottom = if (shape == BottomShape) 8.dp else 0.dp),
     ) { content() }
+}
+
+/** The just-added ring's colour, fading in and out (web `animate-just-added`). */
+@Composable
+private fun glowColor(glow: Boolean): Color {
+    val color by animateColorAsState(
+        if (glow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0f),
+        tween(600),
+    )
+    return color
+}
+
+/**
+ * A 2dp ring on the card's outer edges only: a piece of an open card leaves out
+ * the edges it shares with the pieces above and below, so the ring reads as one.
+ */
+private fun Modifier.cardGlow(color: Color, shape: Shape): Modifier = drawWithContent {
+    drawContent()
+    if (color.alpha == 0f) return@drawWithContent
+    val stroke = 2.dp.toPx()
+    val above = if (shape == MiddleShape || shape == BottomShape) stroke * 2 else 0f
+    val below = if (shape == MiddleShape || shape == TopShape) stroke * 2 else 0f
+    val ring = Size(size.width - stroke, size.height + above + below - stroke)
+    val outline = shape.createOutline(ring, layoutDirection, this)
+    clipRect {
+        translate(stroke / 2, stroke / 2 - above) {
+            drawOutline(outline, color, style = Stroke(stroke))
+        }
+    }
 }
 
 @Composable
@@ -326,16 +365,13 @@ private fun ShowHeader(
     val hidden = !state.isRevealed(show.review) && show.rollup.average != null
     val ownShowScore = show.review.scoreOf(state.currentUserId)
     val chevron by animateFloatAsState(if (open) 180f else 0f, tween(250, easing = AppMotion.Standard))
-    val glowColor by animateColorAsState(
-        if (glow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0f),
-        tween(600),
-    )
+    val glowColor = glowColor(glow)
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(2.dp, glowColor, shape)
+            .cardGlow(glowColor, shape)
             .clickable(onClickLabel = if (open) "Collapse" else "Expand", role = Role.Button, onClick = onToggle)
             .semantics {
                 stateDescription = if (open) "Expanded" else "Collapsed"
