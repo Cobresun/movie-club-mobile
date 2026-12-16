@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,7 +106,8 @@ private fun <T> ConnectedToggleButtons(
     Row(
         modifier
             .selectableGroup()
-            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+            // Equal heights when large text wraps one label onto a second line.
+            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier.height(IntrinsicSize.Min)),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -113,7 +117,7 @@ private fun <T> ConnectedToggleButtons(
                 checked = checked,
                 onCheckedChange = { onSelect(option.value) },
                 modifier = Modifier
-                    .then(if (scrollable) Modifier else Modifier.weight(1f))
+                    .then(if (scrollable) Modifier else Modifier.weight(1f).fillMaxHeight())
                     .then(if (stacked) Modifier.heightIn(min = 72.dp) else Modifier)
                     .semantics { role = Role.RadioButton },
                 shapes = when (index) {
@@ -130,7 +134,13 @@ private fun <T> ConnectedToggleButtons(
                         Text(option.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                     }
                 } else {
-                    Text(option.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        option.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        maxLines = if (scrollable) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
