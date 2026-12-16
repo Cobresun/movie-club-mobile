@@ -365,7 +365,9 @@ private fun LazyGridScope.listSection(
                     addedBy = work.addedByUserId?.let { state.members[it] },
                     isUpNext = work.id == state.upNextWorkId,
                     pulse = state.pulse?.takeIf { it.workId == work.id }?.id,
-                    onClick = { if (!work.isPending) onOpen(work) },
+                    // A long press lifts the card; letting go without dragging just drops it,
+                    // as reorderable lists do, rather than also opening it.
+                    onClick = { if (!work.isPending && drag.draggedId == null) onOpen(work) },
                     pending = work.isPending,
                     lifted = lifted,
                     modifier = Modifier
