@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import cobresun.movieclub.app.core.presentation.bringWholeIntoView
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.border
@@ -14,16 +15,6 @@ import cobresun.movieclub.app.core.presentation.components.AnimatedImage
 import cobresun.movieclub.app.reviews.domain.Giphy
 import org.koin.compose.viewmodel.koinViewModel
 
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.WindowInsets
-import kotlinx.coroutines.delay
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
@@ -315,27 +306,12 @@ private fun CommentEditor(
     val canSend = (text.isNotBlank() || gifId != null) && text.length <= MAX_COMMENT && !isPosting
     // Focusing only scrolls the field itself into view; bring the whole editor in so
     // Spoiler and Send aren't left under the keyboard.
-    val bringIntoView = remember { BringIntoViewRequester() }
-    var focused by remember { mutableStateOf(false) }
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    LaunchedEffect(focused) {
-        if (!focused) return@LaunchedEffect
-        // The viewport shrinks while the keyboard animates in: scroll once it has
-        // settled (no change for 120ms) rather than chasing it every 200ms.
-        withTimeoutOrNull(2_000) {
-            snapshotFlow { ime.getBottom(density) }.collectLatest {
-                delay(120)
-                bringIntoView.bringIntoView()
-            }
-        }
-    }
-    Column(Modifier.bringIntoViewRequester(bringIntoView)) {
+    Column(Modifier.bringWholeIntoView(margin = 8.dp)) {
         OutlinedTextField(
             value = text,
             onValueChange = { if (it.length <= MAX_COMMENT) text = it },
             placeholder = { Text("Write a comment…") },
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small,
             minLines = if (confirmLabel == null) 1 else 3,
             maxLines = 6,
