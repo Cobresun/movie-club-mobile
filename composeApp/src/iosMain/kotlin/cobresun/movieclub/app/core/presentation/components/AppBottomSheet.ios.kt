@@ -165,6 +165,13 @@ private class SheetHost(
     }
 
     fun present(from: UIViewController) {
+        // Not from inside composition: a sheet that enters with a new screen is composed while
+        // that screen is measured, and presenting then drops the keyboard, whose re-layout of
+        // the Compose view mid-measure crashes ("updateRootConstraints called while measuring").
+        dispatch_async(dispatch_get_main_queue()) { if (!dismissed) presentNow(from) }
+    }
+
+    private fun presentNow(from: UIViewController) {
         // A sheet opened from a sheet stacks on top of it, as UIKit sheets do.
         var top = from
         while (true) {
