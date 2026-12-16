@@ -1,5 +1,6 @@
 package cobresun.movieclub.app.reviews.presentation
 
+import cobresun.movieclub.app.core.presentation.components.WordWrapText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -209,14 +210,14 @@ private fun CastTile(member: CastMember, avatarSize: Int, modifier: Modifier = M
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Avatar(name = member.name, imageUrl = member.profileImageUrl, size = avatarSize.dp)
         Spacer(Modifier.height(6.dp))
-        Text(member.name, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        // Names wrap between words only, so a long surname ends in "…" rather than splitting.
+        WordWrapText(member.name, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = TextAlign.Center)
         if (!member.character.isNullOrBlank()) {
-            Text(
+            WordWrapText(
                 member.character,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
         }
