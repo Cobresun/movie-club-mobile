@@ -33,6 +33,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +79,13 @@ internal fun GifPickerSheet(
     val sheetState = rememberAppSheetState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    // The field owns its text so fast typing never races the view model's state.
+    var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { viewModel.open() }
+    fun setQuery(value: String) {
+        query = value
+        viewModel.onQueryChange(value)
+    }
 
     fun pick(gif: Gif) {
         haptics.performTick()
@@ -101,13 +110,13 @@ internal fun GifPickerSheet(
                 modifier = Modifier.padding(start = 8.dp, bottom = 12.dp).semantics { heading() },
             )
             OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::onQueryChange,
+                value = query,
+                onValueChange = ::setQuery,
                 placeholder = { Text("Search GIPHY") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { setQuery("") }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear search")
                         }
                     }

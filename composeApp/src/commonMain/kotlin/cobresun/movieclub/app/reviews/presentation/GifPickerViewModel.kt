@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class GifPickerState(
-    val query: String = "",
     val results: AsyncResult<List<Gif>> = AsyncResult.Loading,
     /** A new search is on its way while the previous results stay up. */
     val isRefreshing: Boolean = false,
@@ -40,7 +39,6 @@ class GifPickerViewModel(private val repository: GifRepository) : ViewModel() {
 
     /** The picker opened: start from trending each time, like web's fresh picker. */
     fun open() {
-        _state.update { it.copy(query = "") }
         queries.value = ""
         if (!started) {
             started = true
@@ -55,7 +53,6 @@ class GifPickerViewModel(private val repository: GifRepository) : ViewModel() {
     }
 
     fun onQueryChange(query: String) {
-        _state.update { it.copy(query = query) }
         queries.value = query
     }
 
