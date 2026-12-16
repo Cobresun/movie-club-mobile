@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.lists.presentation
 
+import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
@@ -91,6 +94,7 @@ fun ManageListsSheet(
             Text("Manage Lists", style = MaterialTheme.typography.titleLarge)
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val newTitleFocus = remember { FocusRequester() }
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { newTitle = it.take(100) },
@@ -98,7 +102,7 @@ fun ManageListsSheet(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { create() }),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(newTitleFocus).focusOnEarlyTap(newTitleFocus),
                 )
                 Button(onClick = ::create, enabled = newTitle.isNotBlank()) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))

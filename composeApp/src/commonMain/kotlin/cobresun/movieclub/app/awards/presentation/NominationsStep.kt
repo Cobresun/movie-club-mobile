@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.awards.presentation
 
+import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
 import cobresun.movieclub.app.core.presentation.components.rememberAppSheetState
 import androidx.compose.foundation.BorderStroke
@@ -220,6 +223,7 @@ fun NominationPickerSheet(
                 )
             }
             if (candidates.size > 6) {
+                val searchFocus = remember { FocusRequester() }
                 TextField(
                     value = query,
                     onValueChange = { query = it },
@@ -233,7 +237,8 @@ fun NominationPickerSheet(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                        .focusRequester(searchFocus).focusOnEarlyTap(searchFocus),
                 )
             }
             if (candidates.isEmpty()) {

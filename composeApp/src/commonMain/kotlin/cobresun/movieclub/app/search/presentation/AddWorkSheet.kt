@@ -1,5 +1,8 @@
 package cobresun.movieclub.app.search.presentation
 
+import cobresun.movieclub.app.core.presentation.components.focusOnEarlyTap
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import cobresun.movieclub.app.core.presentation.components.AppBottomSheet
 import cobresun.movieclub.app.core.presentation.components.rememberAppSheetState
 import androidx.compose.animation.core.Animatable
@@ -388,6 +391,7 @@ private fun Modifier.riseIn(delayMillis: Int): Modifier = composed {
 @Composable
 private fun SearchField(text: String, onTextChange: (String) -> Unit, placeholder: String) {
     val focusManager = LocalFocusManager.current
+    val focus = remember { FocusRequester() }
     TextField(
         value = text,
         onValueChange = onTextChange,
@@ -410,7 +414,7 @@ private fun SearchField(text: String, onTextChange: (String) -> Unit, placeholde
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).focusOnEarlyTap(focus),
     )
 }
 

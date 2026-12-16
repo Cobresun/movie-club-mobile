@@ -32,6 +32,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.unit.dp
+import kotlinx.cinterop.useContents
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.CValue
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import kotlin.coroutines.resume
@@ -46,6 +50,11 @@ import platform.UIKit.UIViewController
 import platform.UIKit.sheetPresentationController
 import platform.UIKit.transitionCoordinator
 import platform.darwin.NSObject
+import platform.UIKit.UITouch
+import platform.UIKit.UITapGestureRecognizer
+import platform.UIKit.UIGestureRecognizerDelegateProtocol
+import platform.UIKit.UIGestureRecognizer
+import platform.CoreGraphics.CGPoint
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -110,6 +119,7 @@ actual fun AppBottomSheet(
  * Presents a page sheet hosting the Compose content in its own `ComposeUIViewController`.
  * The sheet's one detent is the content's height, capped at the system's largest.
  */
+@OptIn(ExperimentalForeignApi::class)
 private class SheetHost(
     private val state: NativeSheetState,
     locals: CompositionLocalContext,
@@ -122,6 +132,12 @@ private class SheetHost(
     var transparentHandle by mutableStateOf(false)
     var gesturesEnabled = true
     var onDismissRequest: () -> Unit = {}
+
+    /** A tap UIKit gave to the dimming view while the sheet slid in, in the sheet's points. */
+    private var earlyTap by mutableStateOf<DpOffset?>(null)
+
+    /** Watches the window for taps while the sheet slides in; null once it rests. */
+    private var presenting: EarlyTapWatcher? = null
 
     /** Content height and the tallest the sheet may be, in points (= dp on iOS). */
     private var contentHeight = 0.0
@@ -157,7 +173,19 @@ private class SheetHost(
             top = next
         }
         afterTransition(top) {
-            if (!dismissed) top.presentViewController(controller, animated = true, completion = null)
+            if (dismissed) return@afterTransition
+            // UIKit hit-tests the sliding sheet as if absent, so an eager tap on it lands on the
+            // dimming view (which would dismiss a short sheet). Note where it landed and hand it
+            // to the content once the sheet rests.
+            val window = top.view.window
+            val watcher = EarlyTapWatcher()
+            presenting = watcher
+            window?.addGestureRecognizer(watcher.recognizer)
+            top.presentViewController(controller, animated = true) {
+                window?.removeGestureRecognizer(watcher.recognizer)
+                presenting = null
+                earlyTap = watcher.lastTouch?.let(::inSheet)
+            }
         }
     }
 
@@ -173,7 +201,16 @@ private class SheetHost(
         }
     }
 
-    fun canDismiss(): Boolean = gesturesEnabled && state.canHide()
+    /** A tap on the sheet's resting place while it slides in is meant for the sheet, not the dimming view. */
+    fun canDismiss(): Boolean =
+        gesturesEnabled && state.canHide() && presenting?.lastTouch?.let(::inSheet) == null
+
+    /** [point] (window coordinates) in the sheet's points, or null if it's outside where the sheet rests. */
+    private fun inSheet(point: CValue<CGPoint>): DpOffset? =
+        controller.view.convertPoint(point, fromView = null).useContents {
+            val inside = controller.view.bounds.useContents { x in 0.0..size.width && y in 0.0..size.height }
+            if (inside) DpOffset(x.dp, y.dp) else null
+        }
 
     fun onUserDismissed() {
         dismissed = true
@@ -199,10 +236,12 @@ private class SheetHost(
         CompositionLocalProvider(locals) {
             val viewModelOwner = LocalViewModelStoreOwner.current
             CompositionLocalProvider(ownLocals) {
-                if (viewModelOwner != null) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelOwner) { SheetBody() }
-                } else {
-                    SheetBody()
+                CompositionLocalProvider(LocalSheetEarlyTap provides earlyTap) {
+                    if (viewModelOwner != null) {
+                        CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelOwner) { SheetBody() }
+                    } else {
+                        SheetBody()
+                    }
                 }
             }
         }
@@ -253,4 +292,24 @@ private class SheetDelegate(private val host: SheetHost) : NSObject(), UISheetPr
 private fun afterTransition(controller: UIViewController, block: () -> Unit) {
     val coordinator = controller.transitionCoordinator
     if (coordinator == null) block() else coordinator.animateAlongsideTransition(null) { block() }
+}
+
+/**
+ * Notes where touches begin anywhere in the window without taking them (a recognizer that
+ * never recognizes), while a sheet presents.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private class EarlyTapWatcher : NSObject(), UIGestureRecognizerDelegateProtocol {
+    var lastTouch: CValue<CGPoint>? = null
+        private set
+
+    val recognizer = UITapGestureRecognizer().apply {
+        cancelsTouchesInView = false
+        delegate = this@EarlyTapWatcher
+    }
+
+    override fun gestureRecognizer(gestureRecognizer: UIGestureRecognizer, shouldReceiveTouch: UITouch): Boolean {
+        lastTouch = shouldReceiveTouch.locationInView(null)
+        return false
+    }
 }
