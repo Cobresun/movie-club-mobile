@@ -55,6 +55,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,8 +79,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cobresun.movieclub.app.core.domain.AsyncResult
@@ -251,7 +257,14 @@ private const val DELETE_ACCOUNT_EXPLANATION =
  */
 @Composable
 private fun DeleteAccountSheet(sheet: DeleteAccountState, onAction: (ProfileAction) -> Unit) {
-    var password by remember { mutableStateOf("") }
+    val passwordState = remember { TextFieldState() }
+    val password = passwordState.text.toString()
+    val currentOnAction by rememberUpdatedState(onAction)
+    LaunchedEffect(passwordState) {
+        snapshotFlow { passwordState.text.toString() }.drop(1).collect {
+            currentOnAction(ProfileAction.OnDeletePasswordEdited)
+        }
+    }
     val hasPassword = (sheet.hasPassword as? AsyncResult.Success)?.data
     val confirm = { onAction(ProfileAction.OnConfirmDeleteAccount(password)) }
     FormSheet(
@@ -286,21 +299,16 @@ private fun DeleteAccountSheet(sheet: DeleteAccountState, onAction: (ProfileActi
             is AsyncResult.Success -> if (check.data) {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        onAction(ProfileAction.OnDeletePasswordEdited)
-                    },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text("Password") },
                     placeholder = { Text("Enter your password to confirm") },
-                    singleLine = true,
                     enabled = !sheet.isDeleting,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (password.isNotEmpty()) confirm() }),
+                    keyboardOptions = PasswordKeyboardOptions.copy(imeAction = ImeAction.Done),
+                    onKeyboardAction = { if (passwordState.text.isNotEmpty()) confirm() },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                        .semantics { contentType = ContentType.Password },
                 )
             }
         }
@@ -437,8 +445,14 @@ private fun NameForm(currentName: String, state: ProfileState, onAction: (Profil
 /** Web ChangePasswordForm, inline on the profile. */
 @Composable
 private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit) {
-    var current by rememberSaveable(state.passwordChanges) { mutableStateOf("") }
-    var new by rememberSaveable(state.passwordChanges) { mutableStateOf("") }
+    val currentState = rememberSaveable(state.passwordChanges, saver = TextFieldState.Saver) { TextFieldState() }
+    val newState = rememberSaveable(state.passwordChanges, saver = TextFieldState.Saver) { TextFieldState() }
+    val currentOnAction by rememberUpdatedState(onAction)
+    LaunchedEffect(currentState, newState) {
+        snapshotFlow { currentState.text.toString() to newState.text.toString() }.drop(1).collect {
+            currentOnAction(ProfileAction.OnPasswordEdited)
+        }
+    }
     var revokeOthers by rememberSaveable { mutableStateOf(true) }
     var visible by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -451,28 +465,23 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
                     .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)).padding(12.dp),
             )
         }
-        OutlinedTextField(
-            value = current,
-            onValueChange = { current = it; onAction(ProfileAction.OnPasswordEdited) },
+        OutlinedSecureTextField(
+            state = currentState,
             label = { Text("Current password") },
             placeholder = { Text("Enter current password") },
-            singleLine = true,
             enabled = !state.isChangingPassword,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+            keyboardOptions = PasswordKeyboardOptions.copy(imeAction = ImeAction.Next),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         )
-        OutlinedTextField(
-            value = new,
-            onValueChange = { new = it; onAction(ProfileAction.OnPasswordEdited) },
+        OutlinedSecureTextField(
+            state = newState,
             label = { Text("New password") },
             placeholder = { Text("At least ${PasswordRules.MIN_LENGTH} characters") },
             supportingText = { Text("At least ${PasswordRules.MIN_LENGTH} characters.") },
-            singleLine = true,
             enabled = !state.isChangingPassword,
-            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.System,
+            keyboardOptions = PasswordKeyboardOptions.copy(imeAction = ImeAction.Done),
             trailingIcon = {
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
@@ -482,7 +491,7 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
                 }
             },
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
         )
         Row(
             Modifier
@@ -503,10 +512,15 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
             Switch(checked = revokeOthers, onCheckedChange = { revokeOthers = it })
         }
         Button(
-            onClick = { onAction(ProfileAction.OnSubmitPassword(current, new, revokeOthers)) },
+            onClick = {
+                onAction(ProfileAction.OnSubmitPassword(currentState.text.toString(), newState.text.toString(), revokeOthers))
+            },
             enabled = !state.isChangingPassword,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(if (state.isChangingPassword) "Updating…" else "Update password", fontWeight = FontWeight.SemiBold) }
     }
 }
+
+/** What SecureTextField uses by default: password keyboard, no autocorrect. */
+private val PasswordKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)

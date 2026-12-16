@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -33,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,8 +49,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -227,30 +235,27 @@ private fun LoginForm(
     isLoading: Boolean,
     onAction: (AuthAction) -> Unit
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val emailState = rememberTextFieldState()
+    val passwordState = remember { TextFieldState() } // not saved to instance state
+    val email = emailState.text.toString()
+    val password = passwordState.text.toString()
     var showPassword by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            placeholder = { Text("your@email.com") },
+        EmailTextField(
+            state = emailState,
+            contentType = ContentType.EmailAddress + ContentType.Username,
             enabled = !isLoading,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
         )
 
         PasswordTextField(
-            value = password,
-            onValueChange = { password = it },
+            state = passwordState,
             showPassword = showPassword,
             onShowPasswordToggle = { showPassword = !showPassword },
+            contentType = ContentType.Password,
             enabled = !isLoading
         )
 
@@ -295,9 +300,12 @@ private fun SignupForm(
     isLoading: Boolean,
     onAction: (AuthAction) -> Unit
 ) {
-    var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val fullNameState = rememberTextFieldState()
+    val emailState = rememberTextFieldState()
+    val passwordState = remember { TextFieldState() } // not saved to instance state
+    val fullName = fullNameState.text.toString()
+    val email = emailState.text.toString()
+    val password = passwordState.text.toString()
     var showPassword by remember { mutableStateOf(false) }
     val emailInvalid = email.isNotBlank() && !isPlausibleEmail(email)
 
@@ -306,35 +314,30 @@ private fun SignupForm(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         OutlinedTextField(
-            value = fullName,
-            onValueChange = { fullName = it },
+            state = fullNameState,
             label = { Text("Name") },
             placeholder = { Text("Your name") },
             enabled = !isLoading,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PersonFullName }
         )
 
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            placeholder = { Text("your@email.com") },
+        EmailTextField(
+            state = emailState,
+            contentType = ContentType.EmailAddress + ContentType.NewUsername,
             enabled = !isLoading,
-            singleLine = true,
             isError = emailInvalid,
             supportingText = if (emailInvalid) {
                 { Text("Enter a valid email address") }
             } else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
         )
 
         PasswordTextField(
-            value = password,
-            onValueChange = { password = it },
+            state = passwordState,
             showPassword = showPassword,
             onShowPasswordToggle = { showPassword = !showPassword },
+            contentType = ContentType.NewPassword,
             enabled = !isLoading
         )
 
@@ -370,29 +373,59 @@ private fun SignupForm(
     }
 }
 
+/**
+ * Email field for the auth forms: no autocorrect, spell check or capitals, and
+ * an autofill [contentType] (username for sign-in, new username for sign-up).
+ */
+@Composable
+private fun EmailTextField(
+    state: TextFieldState,
+    contentType: ContentType,
+    enabled: Boolean,
+    isError: Boolean = false,
+    supportingText: @Composable (() -> Unit)? = null,
+) {
+    OutlinedTextField(
+        state = state,
+        label = { Text("Email") },
+        placeholder = { Text("your@email.com") },
+        enabled = enabled,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        isError = isError,
+        supportingText = supportingText,
+        keyboardOptions = EmailKeyboardOptions.copy(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth().semantics { this.contentType = contentType }
+    )
+}
+
+/** Email keyboard with autocorrect (and so iOS spell check) and capitals off. */
+internal val EmailKeyboardOptions = KeyboardOptions(
+    keyboardType = KeyboardType.Email,
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+)
+
+/**
+ * Password field with a show/hide toggle. A [SecureTextField][OutlinedSecureTextField]
+ * kept on screen with the email field, so the platform can offer to fill or save
+ * the credentials; [contentType] is [ContentType.Password] or [ContentType.NewPassword].
+ */
 @Composable
 fun PasswordTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     showPassword: Boolean,
     onShowPasswordToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    contentType: ContentType = ContentType.Password,
     enabled: Boolean = true
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+    OutlinedSecureTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth().semantics { this.contentType = contentType },
         label = { Text("Password") },
         placeholder = { Text("Min $MIN_PASSWORD_LENGTH characters") },
         enabled = enabled,
-        singleLine = true,
-        visualTransformation = if (showPassword) {
-            VisualTransformation.None
-        } else {
-            PasswordVisualTransformation()
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.System,
         trailingIcon = {
             IconButton(onClick = onShowPasswordToggle) {
                 Icon(
@@ -453,11 +486,9 @@ private fun AuthLandingScreenWithConfirmationPreview() {
 @Preview
 private fun PasswordTextFieldPreview() {
     AppTheme {
-        var password by remember { mutableStateOf("") }
         var showPassword by remember { mutableStateOf(false) }
         PasswordTextField(
-            value = password,
-            onValueChange = { password = it },
+            state = rememberTextFieldState(),
             showPassword = showPassword,
             onShowPasswordToggle = { showPassword = !showPassword }
         )
