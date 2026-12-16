@@ -233,7 +233,8 @@ private fun CommentRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (comment.content.isNotBlank()) {
-                    Box {
+                    // Full width, so "Spoiler, tap to reveal" fits over even a one-word comment.
+                    Box(Modifier.fillMaxWidth()) {
                         Text(
                             comment.content,
                             style = MaterialTheme.typography.bodyMedium,
