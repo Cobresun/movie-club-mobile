@@ -25,9 +25,10 @@ internal actual fun SystemChromeAppearance(darkTheme: Boolean, followSystem: Boo
     // Android 12+ keeps the app's appearance, so the next launch's splash screen (drawn
     // before any app code runs) matches it instead of the device theme. Settle first: the
     // saved choice arrives a moment after the default, and each change is a config change.
+    // "Match system" clears the override at once, since isSystemInDarkTheme reads it too.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         LaunchedEffect(darkTheme, followSystem) {
-            delay(APPEARANCE_SETTLE_MILLIS)
+            if (!followSystem) delay(APPEARANCE_SETTLE_MILLIS)
             val uiModes = view.context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager ?: return@LaunchedEffect
             uiModes.setApplicationNightMode(
                 when {
