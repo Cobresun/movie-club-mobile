@@ -20,6 +20,7 @@ import cobresun.movieclub.app.filters.domain.describe
 import cobresun.movieclub.app.filters.domain.filterItems
 import cobresun.movieclub.app.filters.domain.formatScore
 import cobresun.movieclub.app.filters.domain.includes
+import cobresun.movieclub.app.filters.domain.streamingServicesOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -91,6 +92,35 @@ class WorkFiltersTest {
             listOf("Genre", "Club score", "Release year", "Runtime", "Director", "Cast", "Studio", "Streaming on", "Reviewed in"),
             movieOptions.map { it.label },
         )
+    }
+
+    @Test
+    fun tvOptionsMatchTheWebInOrder() {
+        val tvOptions = ClubFilters.options(ClubType.TV)
+        assertEquals(
+            listOf(
+                "show", "genre", "average_score", "air_date", "season_number", "runtime", "creator", "actor", "network",
+                "streaming", "review_date",
+            ),
+            tvOptions.map { it.key },
+        )
+        assertEquals(
+            listOf(
+                "Show", "Genre", "Club score", "Air year", "Season", "Runtime", "Creator", "Cast", "Network",
+                "Streaming on", "Reviewed in",
+            ),
+            tvOptions.map { it.label },
+        )
+        assertTrue(ClubFilters.hasStreaming(ClubType.TV))
+    }
+
+    @Test
+    fun episodesStreamWhereverTheirShowDoes() {
+        val index = mapOf("100" to listOf("Apple TV+"))
+        val episode = episode("4", 1, "Apple TV+", 55).work
+        assertEquals(listOf("Apple TV+"), index.streamingServicesOf(episode))
+        assertEquals(listOf("Apple TV+"), index.streamingServicesOf(episode.copy(externalId = "100", parentId = null)))
+        assertEquals(emptyList(), mapOf("200" to listOf("Max")).streamingServicesOf(episode))
     }
 
     @Test

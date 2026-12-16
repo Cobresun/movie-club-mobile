@@ -1,8 +1,10 @@
 package cobresun.movieclub.app.filters.domain
 
 import cobresun.movieclub.app.core.domain.ClubType
+import cobresun.movieclub.app.core.domain.TvAddress
 import cobresun.movieclub.app.core.domain.Work
 import cobresun.movieclub.app.core.domain.WorkDetails
+import cobresun.movieclub.app.core.domain.WorkType
 import cobresun.movieclub.app.core.domain.config
 import kotlin.math.roundToLong
 import cobresun.movieclub.app.core.domain.formatRuntime
@@ -25,8 +27,15 @@ data class FilterTarget(
 /** [work]'s entry in a cast-names index keyed by external id (`list/cast-names`). */
 fun Map<String, List<String>>.castNamesOf(work: Work): List<String>? = work.externalId?.let { this[it] }
 
-/** [work]'s services in a `list/streaming-services` index; empty when it streams nowhere there. */
-fun Map<String, List<String>>.streamingServicesOf(work: Work): List<String> = work.externalId?.let { this[it] }.orEmpty()
+/**
+ * [work]'s services in a `list/streaming-services` index; empty when it streams nowhere there.
+ * TMDB lists availability per show, so an episode streams wherever its show does.
+ */
+fun Map<String, List<String>>.streamingServicesOf(work: Work): List<String> {
+    val id = work.externalId ?: return emptyList()
+    val key = if (work.type == WorkType.TV) TvAddress.parse(id)?.showId ?: id else id
+    return this[key].orEmpty()
+}
 
 /** Which glyph a filter section and its chips wear; presentation maps it to an icon. */
 enum class FilterIcon { GENRE, SCORE, CALENDAR_RANGE, TIMER, DIRECTOR, CAST, STUDIO, STREAMING, REVIEWED_IN, AUTHOR, SUBJECT, BOOK_LENGTH, SHOW, SEASON }
@@ -295,6 +304,7 @@ object ClubFilters {
             searchPlaceholder = "Find a network", order = ChoiceOrder.POPULAR,
             values = { it.tv?.networks.orEmpty() },
         ),
+        streamingOn,
         reviewedIn,
     )
 }
