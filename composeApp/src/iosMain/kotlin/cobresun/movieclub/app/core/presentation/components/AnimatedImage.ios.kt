@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -78,7 +79,12 @@ actual fun AnimatedImage(url: String, contentDescription: String?, modifier: Mod
     }
     val current = painter
     if (current != null) {
-        Image(current, contentDescription, modifier, contentScale = contentScale)
+        // Image sizes a painter to its pixel size, so a fixed-height GIF (a comment's) came out
+        // narrow and letterboxed. Size it to the frame's shape instead, as Coil does on Android;
+        // a modifier that already fixes both sides (the picker's tiles) is unaffected.
+        val frame = current.intrinsicSize
+        val sized = if (frame.width > 0f && frame.height > 0f) modifier.aspectRatio(frame.width / frame.height) else modifier
+        Image(current, contentDescription, sized, contentScale = contentScale)
     } else {
         val description = contentDescription
         Box(if (description != null) modifier.semantics { this.contentDescription = description } else modifier)
