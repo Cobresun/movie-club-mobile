@@ -1,5 +1,7 @@
 package cobresun.movieclub.app.stats.presentation
 
+import androidx.compose.foundation.layout.Grid
+import androidx.compose.foundation.layout.fillMaxSize
 import cobresun.movieclub.app.core.domain.groupThousands
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cobresun.movieclub.app.core.domain.ClubType
 import cobresun.movieclub.app.core.presentation.components.Poster
+import cobresun.movieclub.app.core.presentation.components.equalColumns
 import cobresun.movieclub.app.stats.domain.SecondaryTotal
 import cobresun.movieclub.app.core.domain.config
 import androidx.compose.material.icons.outlined.LiveTv
@@ -87,19 +90,25 @@ internal fun StatTotalsSection(totals: StatTotals, clubType: ClubType, modifier:
 private fun TotalsTiles(row: TotalsRow, clubType: ClubType) {
     val period = row.year?.let { "in $it" } ?: "all time"
     val summary = row.summary
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    val secondary = clubType.secondaryTotal
+    val showSecondary = when (secondary) {
+        SecondaryTotal.WATCH_TIME -> true
+        SecondaryTotal.PAGES_READ -> !secondary.hideWhenZero || summary.pageCount > 0
+        null -> false
+    }
+    val tileCount = 1 + (if (showSecondary) 1 else 0) + (if (summary.clubAverage != null) 1 else 0)
+    // Equal-width tiles that share the row's height, so the one with a "you rated" line
+    // doesn't stand taller than its neighbours.
+    Grid(config = { equalColumns(tileCount); columnGap(10.dp) }, modifier = Modifier.fillMaxWidth()) {
         val works = rememberCountUp(summary.workCount)
         SummaryTile(
             icon = clubType.countIcon(),
             value = groupThousands(works.toLong()),
             label = "${clubType.countLabel()} $period",
             detail = row.yourCount?.let { "you rated $it" },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize(),
         )
-        when (val secondary = clubType.secondaryTotal) {
+        if (showSecondary) when (secondary) {
             SecondaryTotal.WATCH_TIME -> {
                 val minutes = rememberCountUp(summary.runtimeMinutes)
                 val totalHours = summary.runtimeMinutes / 60
@@ -108,17 +117,17 @@ private fun TotalsTiles(row: TotalsRow, clubType: ClubType) {
                     icon = Icons.Outlined.Schedule,
                     value = "${minutes / 60}h ${minutes % 60}m",
                     label = (if (days > 0) "watch time (${plural(days, "day")})" else "watch time") + " $period",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-            SecondaryTotal.PAGES_READ -> if (!secondary.hideWhenZero || summary.pageCount > 0) {
+            SecondaryTotal.PAGES_READ -> {
                 val pages = rememberCountUp(summary.pageCount)
-                SummaryTile(Icons.Outlined.Description, groupThousands(pages.toLong()), "pages read $period", Modifier.weight(1f))
+                SummaryTile(Icons.Outlined.Description, groupThousands(pages.toLong()), "pages read $period", Modifier.fillMaxSize())
             }
             null -> Unit
         }
         summary.clubAverage?.let {
-            SummaryTile(Icons.Outlined.StarOutline, fmt(it), "avg score $period", Modifier.weight(1f), accent = scoreColor())
+            SummaryTile(Icons.Outlined.StarOutline, fmt(it), "avg score $period", Modifier.fillMaxSize(), accent = scoreColor())
         }
     }
 }
