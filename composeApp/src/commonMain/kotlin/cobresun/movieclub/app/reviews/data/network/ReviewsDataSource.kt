@@ -17,6 +17,8 @@ import cobresun.movieclub.app.reviews.data.dto.ScoreDto
 import cobresun.movieclub.app.reviews.data.dto.SharedReviewDto
 import cobresun.movieclub.app.reviews.data.dto.ScoreUpdateDto
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -83,10 +85,10 @@ class KtorReviewsDataSource(
         clubSlug: String,
         workId: String,
     ): Result<DiscussionQuestionsDto, DataError.Remote> =
-        safeCall { httpClient.post("${reviews(clubSlug)}/$workId/discussion-questions") }
+        safeCall { httpClient.post("${reviews(clubSlug)}/$workId/discussion-questions") { aiTimeout() } }
 
     override suspend fun generateFunFacts(clubSlug: String, workId: String): Result<FunFactsDto, DataError.Remote> =
-        safeCall { httpClient.post("${reviews(clubSlug)}/$workId/fun-facts") }
+        safeCall { httpClient.post("${reviews(clubSlug)}/$workId/fun-facts") { aiTimeout() } }
 
     override suspend fun getComments(clubSlug: String, workId: String): Result<List<CommentDto>, DataError.Remote> =
         safeCall { httpClient.get("${reviews(clubSlug)}/$workId/comments") }
@@ -104,4 +106,13 @@ class KtorReviewsDataSource(
 
     override suspend fun deleteComment(clubSlug: String, workId: String, commentId: String): Result<Unit, DataError.Remote> =
         safeCall { httpClient.delete("${reviews(clubSlug)}/$workId/comments/$commentId") }
+}
+
+/**
+ * The server generates these with an AI model, which often takes longer than the client's
+ * usual 20s; the web waits as long as it takes, so allow up to a minute.
+ */
+private fun HttpRequestBuilder.aiTimeout() = timeout {
+    requestTimeoutMillis = 60_000
+    socketTimeoutMillis = 60_000
 }
