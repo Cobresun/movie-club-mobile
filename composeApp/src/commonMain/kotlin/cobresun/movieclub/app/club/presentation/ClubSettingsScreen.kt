@@ -8,8 +8,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import cobresun.movieclub.app.core.presentation.components.PlatformSwitch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import cobresun.movieclub.app.core.platform.HapticFeedback
@@ -442,15 +441,7 @@ private fun FeatureRow(
                 Text("Experimental", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        )
+        PlatformSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

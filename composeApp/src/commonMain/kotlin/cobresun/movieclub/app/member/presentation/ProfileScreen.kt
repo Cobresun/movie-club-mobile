@@ -53,7 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
+import cobresun.movieclub.app.core.presentation.components.PlatformSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -512,7 +512,7 @@ private fun PasswordForm(state: ProfileState, onAction: (ProfileAction) -> Unit)
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
             }
-            Switch(checked = revokeOthers, onCheckedChange = { revokeOthers = it })
+            PlatformSwitch(checked = revokeOthers, onCheckedChange = { revokeOthers = it })
         }
         Button(
             onClick = {
