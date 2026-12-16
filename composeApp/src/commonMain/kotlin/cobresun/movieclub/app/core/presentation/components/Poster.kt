@@ -156,7 +156,9 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shape
         targetValue = 0.75f,
         animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
     )
-    val color = MaterialTheme.colorScheme.surfaceVariant
+    // outlineVariant: the same gray as surfaceVariant in dark, but a step deeper in light,
+    // where surfaceVariant's pulse barely showed against the background.
+    val color = MaterialTheme.colorScheme.outlineVariant
     // The pulse is read in the draw phase only, so it redraws without recomposing.
     Box(
         modifier = modifier
