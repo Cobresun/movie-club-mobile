@@ -18,13 +18,17 @@ import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGRectZero
 import platform.CoreGraphics.CGSizeMake
 import platform.UIKit.UIColor
 import platform.UIKit.UIImage
 import platform.UIKit.UITabBar
 import platform.UIKit.UITabBarDelegateProtocol
 import platform.UIKit.UITabBarItem
+import platform.UIKit.UIView
+import platform.UIKit.UIViewTintAdjustmentMode
 import platform.darwin.NSObject
 
 /**
@@ -54,7 +58,7 @@ actual fun PlatformTabBar(
             UIKitView(
                 factory = {
                     // Light or dark from the window, which AppTheme sets to match Compose.
-                    UITabBar().apply { this.delegate = delegate }
+                    ClubTabBar().apply { this.delegate = delegate }
                 },
                 // Runs on every recomposition of the shell; touch UIKit only on real changes,
                 // since interop updates are synced with Compose's frame.
@@ -90,6 +94,24 @@ actual fun PlatformTabBar(
 }
 
 actual val tabBarOverlaysContent: Boolean = true
+
+/**
+ * UIKit dims the bar while a sheet covers the screen and undims it when the sheet goes.
+ * Coming back, the selected tab sometimes lost its title (iOS 26 Liquid Glass), so
+ * once the bar is back to full tint it draws its selection afresh.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private class ClubTabBar : UITabBar(frame = CGRectZero.readValue()) {
+    override fun tintColorDidChange() {
+        super.tintColorDidChange()
+        if (tintAdjustmentMode == UIViewTintAdjustmentMode.UIViewTintAdjustmentModeDimmed) return
+        val item = selectedItem ?: return
+        UIView.performWithoutAnimation {
+            selectedItem = null
+            selectedItem = item
+        }
+    }
+}
 
 private class TabBarDelegate(
     private val onSelect: (String) -> Unit,
